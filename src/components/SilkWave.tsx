@@ -60,16 +60,16 @@ const fragmentShader = /* glsl */ `
   void main() {
     vec2 uv = vUv;
     vec2 p = (uv - 0.5) * vec2(uResolution.x / max(uResolution.y, 1.0), 1.0);
-    float time = uTime * 0.035;
+    float time = uTime * 0.38;
 
     // Low-frequency domain warping gives the surface broad, continuous folds.
-    vec2 drift = vec2(time * 0.72, -time * 0.2);
+    vec2 drift = vec2(time * 0.12, -time * 0.03);
     float warpX = fbm(p * 0.9 + drift);
     float warpY = fbm(p * 0.9 + vec2(4.7, 1.6) - drift * 0.7);
-    float field = fbm(p * 1.08 + vec2(warpX, warpY) * 0.9 + vec2(time * 0.28, -time * 0.1));
+    float field = fbm(p * 1.08 + vec2(warpX, warpY) * 0.9 + vec2(time * 0.08, -time * 0.03));
 
-    float foldPhase = p.x * 1.55 + sin(p.y * 2.15 + time * 0.45) * 0.38 + field * 0.72;
-    float fold = 0.5 + 0.5 * cos(foldPhase * 2.65 + time * 0.3);
+    float foldPhase = p.x * 1.55 + sin(p.y * 2.15 + time * 0.18) * 0.38 + field * 0.72;
+    float fold = 0.5 + 0.5 * cos(foldPhase * 2.65 + time * 0.16);
     float tone = clamp(0.36 + field * 0.2 + fold * 0.43, 0.0, 1.0);
 
     vec3 burgundy = vec3(0.349, 0.043, 0.094); // #590B18
@@ -85,12 +85,16 @@ const fragmentShader = /* glsl */ `
     float softSheen = smoothstep(0.74, 0.98, fold) * 0.12;
     color = mix(color * (0.72 + fold * 0.38), rose, softSheen);
 
-    // A meandering silhouette places the broadest mass on the right.
-    float edge = 0.39 + 0.12 * sin(uv.y * 5.2 + field * 1.45) + 0.035 * sin(uv.y * 11.0 - time * 0.5);
-    float body = smoothstep(edge - 0.19, edge + 0.11, uv.x);
-    float verticalFade = smoothstep(0.015, 0.19, uv.y) * (1.0 - smoothstep(0.82, 0.99, uv.y));
-    float outerFade = 1.0 - smoothstep(0.89, 1.0, uv.x);
-    float alpha = body * verticalFade * outerFade * 0.94;
+    // One broad, continuous S-curve enters from the left and rises across the right.
+    float path = 0.48 - 0.30 * cos(3.14159 * uv.x)
+      + 0.08 * sin(6.28318 * uv.x - time)
+      + 0.025 * sin(12.56636 * uv.x + time * 0.55 + field * 0.4);
+    float halfWidth = 0.255 + 0.035 * sin(3.14159 * uv.x - time * 0.22);
+    float distanceFromFold = abs(uv.y - path);
+    float body = 1.0 - smoothstep(halfWidth - 0.05, halfWidth + 0.12, distanceFromFold);
+    float emerge = smoothstep(0.0, 0.22, uv.x);
+    float outerFade = 1.0 - smoothstep(0.94, 1.0, uv.x);
+    float alpha = body * emerge * outerFade * 0.94;
 
     gl_FragColor = vec4(color, alpha);
   }

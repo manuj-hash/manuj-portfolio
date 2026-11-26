@@ -8,7 +8,7 @@ interface Background3DProps {
 
 export default function Background3D({ animate = true, mobile = false }: Background3DProps) {
   return (
-    <div className="pointer-events-none fixed inset-0 z-0" aria-hidden="true">
+    <div className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
       <Canvas
         camera={{ position: [0, 0, 5], fov: 50 }}
         gl={{ antialias: !mobile, alpha: true, powerPreference: 'low-power' }}

@@ -86,12 +86,11 @@
   animation: heroReveal 850ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.hero-enter--title { animation-delay: 80ms; }
-.hero-enter--sub { animation-delay: 170ms; }
-.hero-enter--copy { animation-delay: 250ms; }
-.hero-enter--meta { animation-delay: 330ms; }
-.hero-enter--actions { animation-delay: 410ms; }
-.hero-enter--social { animation-delay: 490ms; }
+.hero-enter--social { animation-delay: 80ms; }
+.hero-enter--title { animation-delay: 170ms; }
+.hero-enter--sub { animation-delay: 260ms; }
+.hero-enter--copy { animation-delay: 340ms; }
+.hero-enter--actions { animation-delay: 420ms; }
 
 @keyframes heroReveal {
   from {

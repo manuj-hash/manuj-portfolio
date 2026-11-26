@@ -1,5 +1,4 @@
-import { useEffect, useState, Suspense, lazy } from 'react';
-const Background3D = lazy(() => import('@/components/Background3D'));
+import { useEffect, useState } from 'react';
 import Navigation from '@/components/Navigation';
 import Hero from '@/components/Hero';
 import Expertise from '@/components/Expertise';
@@ -29,14 +28,10 @@ export default function App() {
 
   return (
     <div className="relative isolate min-h-screen overflow-x-hidden bg-black text-white">
-      <Suspense fallback={null}>
-        <Background3D animate={!reduceMotion} mobile={isMobile} />
-      </Suspense>
-
       <Navigation />
 
       <main className="relative z-10">
-        <Hero />
+        <Hero animateBackground={!reduceMotion} mobile={isMobile} />
         <Expertise />
         <History />
         <Projects />
