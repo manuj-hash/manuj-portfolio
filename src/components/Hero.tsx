@@ -1,109 +1,99 @@
-import { Github, Linkedin } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Github, Linkedin } from 'lucide-react';
 import { socials } from '@/data/content';
 
 export default function Hero() {
   const scrollTo = (href: string) => {
-    const el = document.querySelector(href);
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.querySelector(href)?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
   };
 
   return (
     <section
       id="home"
-      className="relative min-h-screen flex items-center px-6 md:px-12 lg:px-20 pt-24 pb-16"
+      className="relative flex min-h-[100svh] items-center overflow-hidden px-6 pb-20 pt-28 sm:px-10 md:px-14 lg:px-20"
     >
-      <div className="w-full max-w-6xl mx-auto">
-        {/* LEFT — profile content */}
-        <div className="max-w-xl">
-          {/* Profile photo */}
-          <div
-            className="mb-8 animate-fade-in"
-            style={{ opacity: 0 }}
-          >
-            <div className="relative w-36 h-36 sm:w-44 sm:h-44 lg:w-52 lg:h-52">
-              <div className="absolute inset-0 rounded-full overflow-hidden">
-                <img
-                  src="/IMG_20261126_222327.png"
-                  alt="MANUJ U."
-                  className="w-full h-full object-cover grayscale"
-                />
-              </div>
-            </div>
+      <div className="relative z-10 mx-auto w-full max-w-[1320px]">
+        <div className="max-w-[760px]">
+          <div className="hero-enter flex items-center gap-3 text-[10px] font-medium uppercase tracking-[0.28em] text-warmwhite/50 sm:text-xs">
+            <span className="h-px w-8 bg-rose/70" aria-hidden="true" />
+            <span>Portfolio <span className="mx-1 text-rose/70">/</span> Developer &amp; AI enthusiast</span>
           </div>
 
-          {/* Social icons */}
-          <div
-            className="flex gap-4 mb-5 animate-fade-in"
-            style={{ opacity: 0, animationDelay: '0.05s' }}
-          >
+          <h1 className="hero-enter hero-enter--title mt-7 font-display text-[clamp(4.2rem,11vw,9.5rem)] font-semibold leading-[0.82] tracking-[-0.085em] text-white">
+            MANUJ <span className="text-gradient-crimson">U.</span>
+          </h1>
+
+          <div className="hero-enter hero-enter--sub mt-6 flex items-center gap-3 sm:mt-8">
+            <span className="h-px w-10 bg-crimson/80" aria-hidden="true" />
+            <p className="font-display text-lg font-medium tracking-[-0.02em] text-warmwhite/80 sm:text-2xl">
+              Developer <span className="text-rose/80">·</span> AI Enthusiast
+            </p>
+          </div>
+
+          <p className="hero-enter hero-enter--copy mt-6 max-w-xl text-sm leading-7 text-warmwhite/60 sm:text-base sm:leading-8">
+            Creating software today. Exploring intelligent technology for tomorrow.
+          </p>
+
+          <div className="hero-enter hero-enter--meta mt-7 flex items-center gap-4 text-xs text-warmwhite/45 sm:text-sm">
+            <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full border border-rose/20 bg-burgundy/30">
+              <img
+                src="/IMG_20261126_222327.png"
+                alt="Portrait of Manuj U."
+                className="h-full w-full object-cover grayscale"
+              />
+            </span>
+            <span className="max-w-[230px] leading-relaxed">
+              B.Tech · Computer Science<br className="sm:hidden" /> &amp; Business Systems
+            </span>
+            <span className="hidden h-8 w-px bg-white/10 sm:block" aria-hidden="true" />
+            <span className="hidden sm:inline">Karpagam Academy of Higher Education</span>
+          </div>
+
+          <div className="hero-enter hero-enter--actions mt-9 flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-8">
+            <button
+              onClick={() => scrollTo('#projects')}
+              className="group inline-flex min-h-12 items-center justify-center gap-3 self-start border border-rose/35 bg-crimson/90 px-6 text-xs font-semibold uppercase tracking-[0.16em] text-white transition duration-300 hover:border-rose/70 hover:bg-crimson hover:shadow-[0_12px_45px_rgba(164,22,42,0.22)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose"
+            >
+              Explore projects
+              <ArrowDownRight size={16} className="transition-transform duration-300 group-hover:translate-x-0.5 group-hover:translate-y-0.5" />
+            </button>
+
+            <button
+              onClick={() => scrollTo('#contact')}
+              className="group inline-flex min-h-10 items-center gap-2 self-start text-xs font-medium uppercase tracking-[0.16em] text-warmwhite/65 transition-colors duration-300 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose"
+            >
+              Let’s connect
+              <ArrowUpRight size={14} className="text-rose/75 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            </button>
+          </div>
+
+          <div className="hero-enter hero-enter--social mt-12 flex items-center gap-5">
+            <span className="mr-1 text-[10px] uppercase tracking-[0.24em] text-warmwhite/30">Find me</span>
             <a
               href={socials.github}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-warmwhite/50 hover:text-rose transition-colors duration-300"
-              aria-label="GitHub"
+              aria-label="GitHub profile (opens in a new tab)"
+              className="text-warmwhite/45 transition-colors duration-300 hover:text-rose focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose"
             >
-              <Github size={20} />
+              <Github size={18} strokeWidth={1.6} />
             </a>
             <a
               href={socials.linkedin}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-warmwhite/50 hover:text-rose transition-colors duration-300"
-              aria-label="LinkedIn"
+              aria-label="LinkedIn profile (opens in a new tab)"
+              className="text-warmwhite/45 transition-colors duration-300 hover:text-rose focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose"
             >
-              <Linkedin size={20} />
+              <Linkedin size={18} strokeWidth={1.6} />
             </a>
-          </div>
-
-          {/* Name */}
-          <h1
-            className="font-display font-bold text-white leading-[0.95] tracking-tight text-5xl sm:text-7xl lg:text-8xl animate-fade-up"
-            style={{ animationDelay: '0.15s', opacity: 0 }}
-          >
-            MANUJ U.
-          </h1>
-
-          {/* Tagline */}
-          <p
-            className="mt-4 text-xl sm:text-2xl text-warmwhite/80 font-display font-medium animate-fade-up"
-            style={{ animationDelay: '0.3s', opacity: 0 }}
-          >
-            Developer. <span className="text-crimson">AI Enthusiast.</span>
-          </p>
-
-          {/* Description */}
-          <p
-            className="mt-6 text-base sm:text-lg text-warmwhite/55 max-w-md leading-relaxed animate-fade-up"
-            style={{ animationDelay: '0.45s', opacity: 0 }}
-          >
-            Creating software today. Exploring intelligent technology for tomorrow.
-          </p>
-
-          {/* Buttons */}
-          <div
-            className="mt-8 flex flex-col sm:flex-row gap-4 animate-fade-up"
-            style={{ animationDelay: '0.6s', opacity: 0 }}
-          >
-            <button
-              onClick={() => scrollTo('#projects')}
-              className="px-7 py-3.5 bg-crimson text-white text-sm font-medium tracking-wide rounded-sm hover:bg-ruby transition-all duration-300 hover:shadow-lg hover:shadow-crimson/30"
-            >
-              View My Work
-            </button>
-            <button
-              onClick={() => scrollTo('#contact')}
-              className="px-7 py-3.5 border border-warmwhite/20 text-warmwhite text-sm font-medium tracking-wide rounded-sm hover:border-rose hover:text-rose transition-all duration-300"
-            >
-              Let's Connect
-            </button>
           </div>
         </div>
       </div>
 
-      {/* Scroll indicator */}
-      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 hidden lg:block">
-        <div className="w-px h-12 bg-gradient-to-b from-transparent via-crimson to-transparent animate-pulse" />
+      <div className="pointer-events-none absolute bottom-8 right-8 hidden items-center gap-3 text-[10px] uppercase tracking-[0.24em] text-warmwhite/30 lg:flex" aria-hidden="true">
+        <span>Scroll to explore</span>
+        <span className="h-9 w-px bg-gradient-to-b from-rose/70 to-transparent" />
       </div>
     </section>
   );

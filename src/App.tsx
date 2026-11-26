@@ -13,31 +13,29 @@ export default function App() {
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const syncMotionPreference = () => setReduceMotion(motionPreference.matches);
+
     checkMobile();
+    syncMotionPreference();
     window.addEventListener('resize', checkMobile);
+    motionPreference.addEventListener('change', syncMotionPreference);
 
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setReduceMotion(mq.matches);
-
-    return () => window.removeEventListener('resize', checkMobile);
+    return () => {
+      window.removeEventListener('resize', checkMobile);
+      motionPreference.removeEventListener('change', syncMotionPreference);
+    };
   }, []);
 
-  const showObjects = !isMobile && !reduceMotion;
-
   return (
-    <div className="relative min-h-screen bg-black text-white overflow-x-hidden">
+    <div className="relative isolate min-h-screen overflow-x-hidden bg-black text-white">
       <Suspense fallback={null}>
-        <Background3D showObjects={showObjects} />
+        <Background3D animate={!reduceMotion} mobile={isMobile} />
       </Suspense>
-
-      {/* Static gradient fallback for reduced motion */}
-      {reduceMotion && (
-        <div className="fixed inset-0 -z-10 bg-gradient-to-br from-black via-burgundy/20 to-black" />
-      )}
 
       <Navigation />
 
-      <main>
+      <main className="relative z-10">
         <Hero />
         <Expertise />
         <History />
