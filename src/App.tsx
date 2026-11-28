@@ -5,6 +5,7 @@ import Expertise from '@/components/Expertise';
 import History from '@/components/History';
 import Projects from '@/components/Projects';
 import Contact from '@/components/Contact';
+import { FloatingCat } from '@/components/FloatingCat';
 
 export default function App() {
   const [isMobile, setIsMobile] = useState(false);
@@ -37,6 +38,8 @@ export default function App() {
         <Projects />
         <Contact />
       </main>
+
+      <FloatingCat />
     </div>
   );
 }
