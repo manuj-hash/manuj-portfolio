@@ -292,7 +292,8 @@ export function createCatEngine(els: CatElements, getConfig: () => CatConfig): (
 
     inner.classList.toggle("is-crouch", jump?.phase === "anticipate");
     inner.classList.toggle("is-airborne", jump?.phase === "air");
-    inner.classList.toggle("is-surprised", !!fall || now < surpriseUntil);\n    inner.classList.toggle("is-petted", now < petUntil);
+    inner.classList.toggle("is-surprised", !!fall || now < surpriseUntil);
+    inner.classList.toggle("is-petted", now < petUntil);
     inner.classList.toggle("is-excited", !!jump || !!fall || now < surpriseUntil);
     inner.classList.toggle("is-blinking", now < blinkUntil && !reduced);
     inner.classList.toggle("twitch-l", now < twitchUntil && twitchSide === "left");
@@ -374,7 +375,9 @@ export function createCatEngine(els: CatElements, getConfig: () => CatConfig): (
   pos.yOffset = -(layout.height + layout.size + 60);
   applyTransforms();
   entryTargets.forEach(([target, type, options]) => target.addEventListener(type, onEntry as EventListener, options));
-  root.addEventListener("click", onPet);\n  root.addEventListener("keydown", onPetKey);\n  window.addEventListener("pointermove", onPointerMove, { passive: true });
+  root.addEventListener("click", onPet);
+  root.addEventListener("keydown", onPetKey);
+  window.addEventListener("pointermove", onPointerMove, { passive: true });
   window.addEventListener("pointerdown", onTouch, { passive: true });
   window.addEventListener("resize", onResize, { passive: true });
   document.addEventListener("mouseout", onMouseOut);
@@ -385,7 +388,9 @@ export function createCatEngine(els: CatElements, getConfig: () => CatConfig): (
     stopLoop();
     started = false;
     detachEntryListeners();
-    root.removeEventListener("click", onPet);\n    root.removeEventListener("keydown", onPetKey);\n    window.removeEventListener("pointermove", onPointerMove);
+    root.removeEventListener("click", onPet);
+    root.removeEventListener("keydown", onPetKey);
+    window.removeEventListener("pointermove", onPointerMove);
     window.removeEventListener("pointerdown", onTouch);
     window.removeEventListener("resize", onResize);
     document.removeEventListener("mouseout", onMouseOut);
