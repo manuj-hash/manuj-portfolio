@@ -40,11 +40,11 @@ export const DEFAULT_CAT_CONFIG: CatConfig = {
 };
 
 export const CAT_GEOMETRY = {
-  viewBox: { w: 120, h: 130 },
-  eyes: [{ cx: 46, cy: 54 }, { cx: 74, cy: 54 }],
-  eye: { rx: 9.5, ry: 11 },
-  stroke: 2.5,
-  pupil: { rx: 4.4, ry: 5.6 },
+  viewBox: { w: 160, h: 174 },
+  eyes: [{ cx: 61, cy: 76 }, { cx: 99, cy: 76 }],
+  eye: { rx: 13.2, ry: 16.2 },
+  stroke: 3,
+  pupil: { rx: 6.2, ry: 8.2 },
 } as const;
 
 export type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] };
