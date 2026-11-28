@@ -21,7 +21,7 @@
 .cat__inner { width: 100%; height: 100%; transform-origin: 50% 100%; will-change: transform; }
 .cat__svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .cat__shadow { fill: var(--cat-shadow); filter: blur(2px); }
-.cat__fill { fill: url(#cat-fur); stroke: var(--cat-ink); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.cat__fill { fill: var(--cat-fur); stroke: var(--cat-ink); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 .cat__head-shape { stroke-width: 3.2; }
 .cat__body-shape { stroke-width: 3.1; }
 .cat__inner-ear { fill: #f2a0ad; stroke: #231014; stroke-width: 1.8; stroke-linejoin: round; }
@@ -30,7 +30,7 @@
 .cat__line--toe { stroke-width: 1.5; opacity: .8; }
 .cat__line--mouth { stroke-width: 2.2; }
 .cat__tail-ink { fill: none; stroke: var(--cat-ink); stroke-width: 13; stroke-linecap: round; }
-.cat__tail-fur { fill: none; stroke: url(#cat-fur); stroke-width: 8; stroke-linecap: round; }
+.cat__tail-fur { fill: none; stroke: var(--cat-fur); stroke-width: 8; stroke-linecap: round; }
 .cat__eyeball { fill: #fff; stroke: var(--cat-ink); stroke-width: 2.6; }
 .cat__pupil { fill: #090609; }
 .cat__glint { fill: #fff; }
@@ -38,11 +38,11 @@
 .cat__nose { fill: #f28f9f; stroke: #70202b; stroke-width: .8; stroke-linejoin: round; }
 .cat__whiskers path { fill: none; stroke: var(--cat-ink); stroke-width: 1.8; stroke-linecap: round; }
 .cat__blush { fill: #fb7185; opacity: .62; }
-.cat__blush-glow { fill: url(#cat-cheek); }
+.cat__blush-glow { fill: var(--cat-blush, #f9a8b8); opacity: .22; }
 .cat__brow { fill: none; stroke: #4b252a; stroke-width: 1.8; stroke-linecap: round; opacity: .35; }
 .cat__scarf { transform-origin: 80px 125px; pointer-events: none; }
 .cat__scarf-band, .cat__scarf-tail, .cat__scarf-wrap {
-  fill: url(#cat-scarf);
+  fill: var(--cat-scarf, #991b1b);
   stroke: #450a0a;
   stroke-width: 2.5;
   stroke-linejoin: round;
