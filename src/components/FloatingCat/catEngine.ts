@@ -43,6 +43,8 @@ export function createCatEngine(els: CatElements, getConfig: () => CatConfig): (
   let twitchSide: "left" | "right" = "left";
   let tapLook: { x: number; y: number; until: number } | null = null;
   let surpriseUntil = 0;
+  let petUntil = 0;
+  let lastPetAt = 0;
   let hopStarted = 0;
   let lastTapAt = 0;
   const armedAt = performance.now() + 400;
@@ -291,6 +293,7 @@ export function createCatEngine(els: CatElements, getConfig: () => CatConfig): (
     inner.classList.toggle("is-crouch", jump?.phase === "anticipate");
     inner.classList.toggle("is-airborne", jump?.phase === "air");
     inner.classList.toggle("is-surprised", !!fall || now < surpriseUntil);
+    inner.classList.toggle("is-petted", now < petUntil);
     inner.classList.toggle("is-excited", !!jump || !!fall || now < surpriseUntil);
     inner.classList.toggle("is-blinking", now < blinkUntil && !reduced);
     inner.classList.toggle("twitch-l", now < twitchUntil && twitchSide === "left");
@@ -309,6 +312,20 @@ export function createCatEngine(els: CatElements, getConfig: () => CatConfig): (
   };
   const onMouseOut = (event: MouseEvent) => {
     if (!event.relatedTarget) cursor.active = false;
+  };
+  const onPet = () => {
+    const now = performance.now();
+    if (!started || now - lastPetAt < 500) return;
+    lastPetAt = now;
+    petUntil = now + 950;
+    surpriseUntil = 0;
+    tapLook = cursor.active ? { x: cursor.x, y: cursor.y, until: now + 900 } : { x: layout.width * (side === "left" ? 0.35 : 0.65), y: layout.height * 0.45, until: now + 900 };
+    if (!reduced && !jump && !fall && !hopStarted) hopStarted = now;
+  };
+  const onPetKey = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    onPet();
   };
   const onTouch = (event: PointerEvent) => {
     if (event.pointerType !== "touch") return;
@@ -358,6 +375,8 @@ export function createCatEngine(els: CatElements, getConfig: () => CatConfig): (
   pos.yOffset = -(layout.height + layout.size + 60);
   applyTransforms();
   entryTargets.forEach(([target, type, options]) => target.addEventListener(type, onEntry as EventListener, options));
+  root.addEventListener("click", onPet);
+  root.addEventListener("keydown", onPetKey);
   window.addEventListener("pointermove", onPointerMove, { passive: true });
   window.addEventListener("pointerdown", onTouch, { passive: true });
   window.addEventListener("resize", onResize, { passive: true });
@@ -369,6 +388,8 @@ export function createCatEngine(els: CatElements, getConfig: () => CatConfig): (
     stopLoop();
     started = false;
     detachEntryListeners();
+    root.removeEventListener("click", onPet);
+    root.removeEventListener("keydown", onPetKey);
     window.removeEventListener("pointermove", onPointerMove);
     window.removeEventListener("pointerdown", onTouch);
     window.removeEventListener("resize", onResize);
