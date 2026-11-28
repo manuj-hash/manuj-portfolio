@@ -33,7 +33,7 @@ export const DEFAULT_CAT_CONFIG: CatConfig = {
   eyes: { movementRadius: .92, smoothness: 16, fullReachDistance: 80, dilation: 1.2 },
   idle: { blinkMinMs: 2200, blinkMaxMs: 5500, doubleBlinkChance: .18, earTwitchMinMs: 4000, earTwitchMaxMs: 9000, lookAroundMinMs: 2500, lookAroundMaxMs: 6000, tailDurationSec: 3.4 },
   colors: {
-    fur: "#fffefa", ink: "#171216", innerEar: "#f4a7b9", whisker: "#171216", eye: "#ffffff",
+    fur: "#fffdfc", ink: "#160b0d", innerEar: "#f4a0ad", whisker: "#160b0d", eye: "#ffffff",
     shadow: "rgba(0,0,0,.46)", scarf: "#991b1b", scarfHighlight: "#dc2626",
     scarfShadow: "#450a0a", blush: "#f9a8b8", nose: "#f3a0ad",
   },
