@@ -2,90 +2,102 @@
   position: fixed;
   left: var(--cat-left, 32px);
   bottom: calc(var(--cat-bottom, 28px) + env(safe-area-inset-bottom, 0px));
-  width: var(--cat-size, 96px);
-  aspect-ratio: 120 / 130;
+  width: var(--cat-size, 112px);
+  aspect-ratio: 160 / 174;
   z-index: var(--cat-z, 40);
   pointer-events: auto;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
-  transform-origin: 50% 80%;
+  transform-origin: 50% 84%;
   will-change: transform;
   contain: layout style;
   outline: none;
+  filter: drop-shadow(0 0 5px rgba(220, 38, 38, .14));
 }
 .floating-cat[data-state="hidden"] { opacity: 0; pointer-events: none; }
-.floating-cat:focus-visible { filter: drop-shadow(0 0 5px rgba(220,38,38,.8)); }
+.floating-cat:focus-visible { filter: drop-shadow(0 0 8px rgba(239, 68, 68, .8)); }
 .cat__inner { width: 100%; height: 100%; transform-origin: 50% 100%; will-change: transform; }
 .cat__svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.cat__shadow { fill: var(--cat-shadow); }
-.cat__fill { fill: var(--cat-fur); stroke: var(--cat-ink); stroke-width: 2.5; stroke-linejoin: round; }
-.cat__inner-ear { fill: #f4a7b9; stroke: none; }
-.cat__ear-glint { fill: none; stroke: rgba(255,255,255,.72); stroke-width: 1.2; stroke-linecap: round; }
-.cat__line { fill: none; stroke: var(--cat-ink); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-.cat__line--toe { stroke-width: 1.25; opacity: .8; }
-.cat__line--mouth { stroke-width: 1.8; }
-.cat__tail-ink { fill: none; stroke: var(--cat-ink); stroke-width: 10; stroke-linecap: round; }
-.cat__tail-fur { fill: none; stroke: var(--cat-fur); stroke-width: 5.5; stroke-linecap: round; }
-.cat__eyeball { fill: var(--cat-eye); stroke: var(--cat-ink); stroke-width: 2.5; }
-.cat__pupil { fill: var(--cat-ink); }
+.cat__shadow { fill: var(--cat-shadow); filter: blur(2px); }
+.cat__fill { fill: var(--cat-fur); stroke: var(--cat-ink); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.cat__head-shape { stroke-width: 3.2; }
+.cat__body-shape { stroke-width: 3.1; }
+.cat__inner-ear { fill: #f2a0ad; stroke: #231014; stroke-width: 1.8; stroke-linejoin: round; }
+.cat__ear-highlight, .cat__fur-highlight { fill: none; stroke: rgba(255,255,255,.9); stroke-width: 2.1; stroke-linecap: round; opacity: .8; }
+.cat__line { fill: none; stroke: var(--cat-ink); stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }
+.cat__line--toe { stroke-width: 1.5; opacity: .8; }
+.cat__line--mouth { stroke-width: 2.2; }
+.cat__tail-ink { fill: none; stroke: var(--cat-ink); stroke-width: 13; stroke-linecap: round; }
+.cat__tail-fur { fill: none; stroke: var(--cat-fur); stroke-width: 8; stroke-linecap: round; }
+.cat__eyeball { fill: #fff; stroke: var(--cat-ink); stroke-width: 2.6; }
+.cat__pupil { fill: #090609; }
 .cat__glint { fill: #fff; }
-.cat__glint--small { opacity: .8; }
-.cat__nose { fill: var(--cat-nose, #f3a0ad); stroke: #7f1d1d; stroke-width: .65; stroke-linejoin: round; }
-.cat__whiskers path { fill: none; stroke: var(--cat-ink); stroke-width: 1.35; stroke-linecap: round; }
-.cat__blush { fill: var(--cat-blush, #f9a8b8); opacity: .48; }
-.cat__mouth--o { fill: #7f1d1d; display: none; }
-.cat__scarf { transform-origin: 82px 89px; pointer-events: none; }
-.cat__scarf-band, .cat__scarf-tail, .cat__scarf-knot { fill: url(#cat-scarf-gradient); fill: var(--cat-scarf, #991b1b); stroke: #450a0a; stroke-width: 1.8; stroke-linejoin: round; }
-.cat__scarf-fold, .cat__scarf-crease { fill: none; stroke: var(--cat-scarf-highlight, #dc2626); stroke-width: 1.7; stroke-linecap: round; opacity: .85; }
-.cat__scarf-crease { stroke: var(--cat-scarf-shadow, #450a0a); stroke-width: 1.15; opacity: .75; }
-.cat__scarf-fringe { fill: none; stroke: var(--cat-scarf-highlight, #dc2626); stroke-width: 1.5; stroke-linecap: round; }
-.cat__scarf-knot { stroke-width: 1.4; }
-.cat__scarf-knot-highlight { fill: none; stroke: #ef4444; stroke-width: 1.2; stroke-linecap: round; }
-@keyframes cat-breathe { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(1.018); } }
-@keyframes cat-head-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-.7px); } }
-@keyframes cat-tail { 0%,100% { transform: rotate(-7deg); } 50% { transform: rotate(9deg); } }
+.cat__glint--small { opacity: .86; }
+.cat__nose { fill: #f28f9f; stroke: #70202b; stroke-width: .8; stroke-linejoin: round; }
+.cat__whiskers path { fill: none; stroke: var(--cat-ink); stroke-width: 1.8; stroke-linecap: round; }
+.cat__blush { fill: #fb7185; opacity: .62; }
+.cat__blush-glow { fill: var(--cat-blush, #f9a8b8); opacity: .22; }
+.cat__brow { fill: none; stroke: #4b252a; stroke-width: 1.8; stroke-linecap: round; opacity: .35; }
+.cat__scarf { transform-origin: 80px 125px; pointer-events: none; }
+.cat__scarf-band, .cat__scarf-tail, .cat__scarf-wrap {
+  fill: var(--cat-scarf, #991b1b);
+  stroke: #450a0a;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.cat__scarf-wrap { stroke-width: 1.9; }
+.cat__scarf-fold, .cat__scarf-wrap-highlight {
+  fill: none; stroke: #ef4444; stroke-width: 2.2; stroke-linecap: round; opacity: .82;
+}
+.cat__scarf-crease { fill: none; stroke: #450a0a; stroke-width: 1.7; stroke-linecap: round; opacity: .82; }
+.cat__scarf-fringe { fill: none; stroke: #dc2626; stroke-width: 2; stroke-linecap: round; }
+.cat__scarf-wrap-shadow { fill: none; stroke: #450a0a; stroke-width: 2.3; stroke-linecap: round; opacity: .75; }
+@keyframes cat-breathe { 0%,100% { transform: scaleY(1) translateY(0); } 50% { transform: scaleY(1.018) translateY(-.7px); } }
+@keyframes cat-head-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
+@keyframes cat-tail { 0%,100% { transform: rotate(-8deg); } 50% { transform: rotate(10deg); } }
 @keyframes cat-twitch-l { 0%,100% { transform: rotate(0); } 30% { transform: rotate(-13deg); } 55% { transform: rotate(4deg); } }
 @keyframes cat-twitch-r { 0%,100% { transform: rotate(0); } 30% { transform: rotate(13deg); } 55% { transform: rotate(-4deg); } }
-@keyframes scarf-flutter { 0%,100% { transform: rotate(0) translateY(0); } 35% { transform: rotate(-9deg) translateY(-2px); } 70% { transform: rotate(6deg) translateY(1px); } }
-@keyframes pet-heart { 0% { opacity: 0; transform: translateY(8px) scale(.45); } 18% { opacity: 1; } 100% { opacity: 0; transform: translateY(-22px) scale(1.1); } }
+@keyframes scarf-flutter { 0%,100% { transform: rotate(0) translateY(0); } 35% { transform: rotate(-12deg) translateY(-3px); } 70% { transform: rotate(7deg) translateY(1px); } }
+@keyframes pet-heart { 0% { opacity: 0; transform: translateY(8px) scale(.45); } 18% { opacity: 1; } 100% { opacity: 0; transform: translateY(-27px) scale(1.12); } }
 @keyframes pet-spark { 0% { opacity: 0; transform: scale(.2) rotate(-30deg); } 35% { opacity: 1; transform: scale(1) rotate(0); } 100% { opacity: 0; transform: scale(.5) rotate(35deg); } }
-.cat__body { transform-origin: 60px 115px; animation: cat-breathe 4.2s ease-in-out infinite; }
-.cat__head-breathe { animation: cat-head-bob 4.2s ease-in-out infinite; }
-.cat__tail { transform-origin: 84px 113px; animation: cat-tail var(--cat-tail-duration, 3.4s) ease-in-out infinite; }
-.is-excited .cat__tail, .is-petted .cat__tail { animation-duration: .9s; }
+.cat__body { transform-origin: 80px 151px; animation: cat-breathe 4s ease-in-out infinite; }
+.cat__head-breathe { transform-origin: 80px 100px; animation: cat-head-bob 4s ease-in-out infinite; }
+.cat__tail { transform-origin: 48px 143px; animation: cat-tail var(--cat-tail-duration, 3.4s) ease-in-out infinite; }
+.is-excited .cat__tail, .is-petted .cat__tail { animation-duration: .75s; }
 .cat__eye { transform-box: fill-box; transform-origin: 50% 50%; transition: transform 70ms ease-out; }
-.is-blinking .cat__eye { transform: scaleY(.1); }
+.is-blinking .cat__eye { transform: scaleY(.08); }
 .is-petted .cat__eye { transform: scaleY(.12); }
 .cat__ear { transition: transform .22s ease-out; }
-.cat__ear--l { transform-origin: 41px 40px; }
-.cat__ear--r { transform-origin: 79px 40px; }
-.is-crouch .cat__ear--l { transform: rotate(-18deg) translateY(2px); }
-.is-crouch .cat__ear--r { transform: rotate(18deg) translateY(2px); }
-.is-airborne .cat__ear--l { transform: rotate(-8deg); }
-.is-airborne .cat__ear--r { transform: rotate(8deg); }
+.cat__ear--l { transform-origin: 45px 56px; }
+.cat__ear--r { transform-origin: 115px 56px; }
+.is-crouch .cat__ear--l { transform: rotate(-15deg) translateY(2px); }
+.is-crouch .cat__ear--r { transform: rotate(15deg) translateY(2px); }
+.is-airborne .cat__ear--l { transform: rotate(-9deg); }
+.is-airborne .cat__ear--r { transform: rotate(9deg); }
 .twitch-l .cat__ear--l { animation: cat-twitch-l .38s ease-in-out; }
 .twitch-r .cat__ear--r { animation: cat-twitch-r .38s ease-in-out; }
-.cat__head-tilt { transform-origin: 60px 82px; transition: transform .45s cubic-bezier(.3,1.4,.5,1); }
-.look-right .cat__head-tilt { transform: rotate(6deg) translateX(1px); }
-.look-left .cat__head-tilt { transform: rotate(-6deg) translateX(-1px); }
+.cat__head-tilt { transform-origin: 80px 118px; transition: transform .42s cubic-bezier(.3,1.4,.5,1); }
+.look-right .cat__head-tilt { transform: rotate(5deg) translateX(1px); }
+.look-left .cat__head-tilt { transform: rotate(-5deg) translateX(-1px); }
 .is-petted .cat__head-tilt { transform: rotate(-5deg) translateY(-2px); }
 .is-surprised .cat__mouth--smile, .is-airborne .cat__mouth--smile { display: none; }
 .is-surprised .cat__mouth--o, .is-airborne .cat__mouth--o { display: inline; }
-.cat__scarf-tail { transform-box: fill-box; transform-origin: 20% 20%; }
-.is-airborne .cat__scarf-tail--long { animation: scarf-flutter .32s ease-in-out infinite; }
-.is-airborne .cat__scarf-tail--short { animation: scarf-flutter .26s ease-in-out infinite reverse; }
+.cat__scarf-tail { transform-box: fill-box; transform-origin: 15% 15%; }
+.is-airborne .cat__scarf-tail--long { animation: scarf-flutter .3s ease-in-out infinite; }
+.is-airborne .cat__scarf-tail--short { animation: scarf-flutter .25s ease-in-out infinite reverse; }
 .cat__pet-fx { opacity: 0; pointer-events: none; }
-.cat__heart, .cat__spark { fill: #fb7185; stroke: #991b1b; stroke-width: .8; opacity: 0; }
-.cat__heart--one { transform-origin: 60px 43px; }
-.cat__heart--two { fill: #fda4af; transform-origin: 35px 50px; }
+.cat__heart, .cat__spark { fill: #fb7185; stroke: #991b1b; stroke-width: 1; opacity: 0; }
+.cat__heart--one { transform-origin: 80px 45px; }
+.cat__heart--two { fill: #fda4af; transform-origin: 42px 56px; }
 .cat__spark { fill: #fecdd3; stroke: #dc2626; }
 .is-petted .cat__pet-fx { opacity: 1; }
 .is-petted .cat__heart--one { animation: pet-heart .9s ease-out both; }
 .is-petted .cat__heart--two { animation: pet-heart .8s .12s ease-out both; }
-.is-petted .cat__spark--one { animation: pet-spark .65s .08s ease-out both; transform-origin: 91px 47px; }
-.is-petted .cat__spark--two { animation: pet-spark .7s .18s ease-out both; transform-origin: 25px 88px; }
+.is-petted .cat__spark--one { animation: pet-spark .65s .08s ease-out both; transform-origin: 132px 85px; }
+.is-petted .cat__spark--two { animation: pet-spark .7s .18s ease-out both; transform-origin: 25px 126px; }
 @media (hover: hover) { .floating-cat:hover .cat__head-tilt { transform: rotate(-3deg) translateY(-1px); } }
 @media (prefers-reduced-motion: reduce) {
   .floating-cat, .floating-cat * { animation: none !important; transition: none !important; }
