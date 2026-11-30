@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 
@@ -25,7 +25,7 @@ function Fur({ position, scale, count }: { position: [number, number, number]; s
     }
     return items;
   }, [count, dummy, scale]);
-  return <instancedMesh ref={mesh} args={[undefined, undefined, count]} position={position}>
+  useEffect(() => {\n    if (!mesh.current) return;\n    matrices.forEach((matrix, index) => mesh.current!.setMatrixAt(index, matrix));\n    mesh.current.instanceMatrix.needsUpdate = true;\n  }, [matrices]);\n  return <instancedMesh ref={mesh} args={[undefined, undefined, count]} position={position}>
     <coneGeometry args={[0.009, 0.075, 5]} />
     <meshStandardMaterial color="#fffdfb" roughness={0.95} />
   </instancedMesh>;
