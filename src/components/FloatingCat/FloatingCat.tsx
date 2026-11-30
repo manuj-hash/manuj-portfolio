@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import "./FloatingCat.css";
 import { CAT_GEOMETRY as G, type CatConfig, type DeepPartial, mergeConfig } from "./catConfig";
 import { createCatEngine } from "./catEngine";
+import Cat3D from "./Cat3D";
 
 export interface FloatingCatProps {
   config?: DeepPartial<CatConfig>;
@@ -60,7 +61,8 @@ export function FloatingCat({ config, className = "" }: FloatingCatProps) {
       aria-label="Play with the little white cat"
     >
       <div ref={innerRef} className="cat__inner">
-        <svg viewBox="0 0 160 174" className="cat__svg" focusable="false" aria-hidden="true">
+        <div className="cat__3d-stage" aria-hidden="true"><Cat3D /></div>
+        <svg viewBox="0 0 160 174" className="cat__svg cat__svg--engine" focusable="false" aria-hidden="true">
           <defs>
             {G.eyes.map((e, i) => (
               <clipPath id={"cat-" + uid + "-clip-" + i} key={i}>
