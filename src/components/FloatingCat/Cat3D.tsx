@@ -14,7 +14,7 @@ function Fur({ position, scale, count }: { position: [number, number, number]; s
       const a = rand() * Math.PI * 2;
       const ring = Math.sqrt(1 - y * y);
       const normal = new THREE.Vector3(Math.cos(a) * ring, y, Math.sin(a) * ring);
-      const point = new THREE.Vector3(normal.x * scale[0], normal.y * scale[1], normal.z * scale[2]).add(new THREE.Vector3(...position));
+      const point = new THREE.Vector3(normal.x * scale[0], normal.y * scale[1], normal.z * scale[2]);
       dummy.position.copy(point);
       dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
       const length = 0.035 + rand() * 0.045;
