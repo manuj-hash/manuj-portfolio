@@ -5,6 +5,7 @@
 
 .floating-cat {
   position: fixed;
+  background: transparent !important;
   left: var(--cat-left, 24px);
   bottom: calc(var(--cat-bottom, 28px) + env(safe-area-inset-bottom, 0px));
   width: var(--cat-size, 150px);
@@ -22,6 +23,11 @@
 .cat__inner {
   all: unset;
   box-sizing: border-box;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
   position: relative;
   display: block;
   width: 100%;
@@ -35,7 +41,14 @@
 }
 .cat__inner:focus-visible { outline: 2px solid var(--cat-ink, #dc2626); outline-offset: 3px; }
 
-.cat__canvas { display: block; width: 100%; height: 100%; }
+.cat__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  border: 0;
+  outline: 0;
+}
 
 /* ---- reduced motion: static cat, fade in, eyes still follow ------------ */
 @media (prefers-reduced-motion: reduce) {

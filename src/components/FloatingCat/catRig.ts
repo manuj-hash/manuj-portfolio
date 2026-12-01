@@ -442,6 +442,8 @@ export function createCatRig(
     powerPreference: "low-power",
   });
   if (!gl) return null;
+  canvas.style.backgroundColor = "transparent";
+  gl.clearColor(0, 0, 0, 0);
 
   const compile = (type: number, src: string) => {
     const s = gl.createShader(type)!;
@@ -532,7 +534,6 @@ export function createCatRig(
   let matHead: M4 = ident();
   let rectCache = { left: 0, top: 0, width: 1, height: 1 };
   let cssW = 100;
-  let cssH = 100;
 
   function setMat(m: Mat) {
     gl!.uniform1i(u.mode, m.mode);
@@ -793,7 +794,6 @@ export function createCatRig(
   // ---- public API
   const resize = (w: number, h: number) => {
     cssW = w;
-    cssH = h;
     const dpr = Math.min(window.devicePixelRatio || 1, getDprCap());
     canvas.width = Math.max(2, Math.round(w * dpr));
     canvas.height = Math.max(2, Math.round(h * dpr));

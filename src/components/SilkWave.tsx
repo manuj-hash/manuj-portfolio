@@ -3,7 +3,6 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 
 const LOOP_SECONDS = 16;
-const TAU = Math.PI * 2;
 
 const vertexShader = /* glsl */ `
   varying vec2 vUv;
