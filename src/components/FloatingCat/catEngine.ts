@@ -1,347 +1,609 @@
 import { CAT_GEOMETRY as G, type CatConfig, type CatMode, type CatState } from "./catConfig";
+import { makeChain, stepChain } from "./secondaryMotion";
+import { createCatRig, createNullRig } from "./catRig";
+
+/**
+ * All per-frame work lives here, outside React. Pointer events only write to a
+ * plain object; one requestAnimationFrame loop reads it and writes transforms
+ * straight to the DOM, so mouse movement never triggers a React render.
+ */
 
 export interface CatElements {
+  /** Fixed-position wrapper. Receives translate + rotate. data-state / data-side live here. */
   root: HTMLElement;
+  /** The <button>. Receives squash/stretch scale. */
   inner: HTMLElement;
-  eyes: [SVGEllipseElement, SVGEllipseElement];
-  pupils: [SVGGElement, SVGGElement];
+  /** The WebGL canvas the 3D cat is drawn into. */
+  canvas: HTMLCanvasElement;
 }
 
+/** Deterministic state machine. Anything not listed here is rejected. */
 const ALLOWED: Record<CatState, CatState[]> = {
-  hidden: ["entering"], entering: ["idle-left"],
-  "idle-left": ["waiting-right"], "waiting-right": ["idle-left", "jumping-right"],
-  "jumping-right": ["idle-right"], "idle-right": ["waiting-left"],
-  "waiting-left": ["idle-right", "jumping-left"], "jumping-left": ["idle-left"],
+  hidden: ["entering"],
+  entering: ["idle-left"],
+  "idle-left": ["waiting-right"],
+  "waiting-right": ["idle-left", "jumping-right"],
+  "jumping-right": ["idle-right"],
+  "idle-right": ["waiting-left"],
+  "waiting-left": ["idle-right", "jumping-left"],
+  "jumping-left": ["idle-left"],
 };
-const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
-const randomBetween = (min: number, max: number) => min + Math.random() * (max - min);
+
+interface Layout {
+  mode: CatMode;
+  size: number;
+  scale: number;
+  jumpHeight: number;
+  sideSwitching: boolean;
+  vw: number;
+  vh: number;
+  /** Horizontal travel (px) from home to the opposite side. */
+  rightX: number;
+}
+
+interface Jump {
+  dir: 1 | -1;
+  phase: "anticipate" | "air";
+  t0: number;
+  t1: number;
+  x0: number;
+  x1: number;
+}
+
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 export function createCatEngine(els: CatElements, getConfig: () => CatConfig): () => void {
-  const { root, inner, eyes, pupils } = els;
+  const { root, inner, canvas } = els;
+  // The 3D renderer. If WebGL is unavailable we keep running with a no-op rig.
+  const rig =
+    createCatRig(
+      canvas,
+      () => (window.matchMedia("(hover: none) and (pointer: coarse)").matches ? 1.5 : 2),
+      () => window.matchMedia("(hover: none) and (pointer: coarse)").matches,
+      getConfig().colors,
+    ) ?? createNullRig();
+
   const reducedMql = window.matchMedia("(prefers-reduced-motion: reduce)");
   const coarseMql = window.matchMedia("(hover: none) and (pointer: coarse)");
   let reduced = reducedMql.matches;
+
+  // ---- mutable state (never React state) ----------------------------------
   let state: CatState = "hidden";
   let side: "left" | "right" = "left";
-  let started = false;
-  let rafId = 0;
-  let lastFrame = 0;
-  let config = getConfig();
-  let layout = getLayout();
   const cursor = { x: 0, y: 0, active: false };
-  const pupil = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
-  const eyeCenter = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
-  const pos = { x: 0, y: 0, yOffset: 0, rotation: 0, scaleY: 1, velocityY: 0 };
-  let fall: { velocity: number; bounces: number } | null = null;
-  let jump: { direction: 1 | -1; phase: "anticipate" | "air"; startedAt: number; airAt: number; fromX: number; toX: number } | null = null;
-  let waitStarted = 0;
+  const pos = { x: 0, y: 0, rot: 0, yaw: 0 }; // px, px (negative = up), deg, deg
+  const spring = { sy: 1, v: 0 }; // squash & stretch (scaleY)
+  let layout = computeLayout();
+  let jump: Jump | null = null;
+  let fall: { vy: number; bounces: number } | null = null;
   let cooldownUntil = 0;
+  let waitStart = 0;
+  let dilate = 1;
+
+  // idle behaviour
+  const pupilPos = [
+    { x: 0, y: 0 },
+    { x: 0, y: 0 },
+  ];
+  const centers = [
+    { x: 0, y: 0 },
+    { x: 0, y: 0 },
+  ];
+  let look: { x: number; y: number; until: number } | null = null;
+  let nextLookAt = 0;
   let nextBlinkAt = 0;
   let blinkUntil = 0;
+  let doubleBlinkPending = false;
   let nextTwitchAt = 0;
   let twitchUntil = 0;
-  let twitchSide: "left" | "right" = "left";
-  let tapLook: { x: number; y: number; until: number } | null = null;
+  let twitchSide = 0;
   let surpriseUntil = 0;
-  let petUntil = 0;
-  let lastPetAt = 0;
-  let hopStarted = 0;
-  let lastTapAt = 0;
-  const armedAt = performance.now() + 400;
+  let hopStart = 0;
+  let lastClickAt = 0;
+  let happyUntil = 0;
+  let waveUntil = 0;
+  let entranceTimer = 0;
+  let tiltUntil = 0;
+  let tiltDir = 1;
+  let headYaw = 0;
+  let headPitch = 0;
+  let headRoll = 0;
+  let prevX = 0;
+  let prevY = 0;
+  let velX = 0;
+  let velY = 0;
+  const TAIL_REST = [-32, 18, 28, 34];
+  const tailChain = makeChain(4, TAIL_REST);
+  const scarfAChain = makeChain(3, [-5, 0, 0]);
+  const scarfBChain = makeChain(3, [9, 0, 0]);
 
-  function getMode(): CatMode {
-    const c = getConfig();
-    if (window.innerWidth <= c.breakpoints.mobile || coarseMql.matches) return "mobile";
-    return window.innerWidth <= c.breakpoints.tablet ? "tablet" : "desktop";
+  // loop
+  let rafId = 0;
+  let last = 0;
+  let started = false;
+  const armedAt = performance.now() + 400; // ignore scroll restoration at load
+
+  // ---- helpers -------------------------------------------------------------
+  function mode(): CatMode {
+    const cfg = getConfig();
+    const w = window.innerWidth;
+    if (w <= cfg.breakpoints.mobile || coarseMql.matches) return "mobile";
+    if (w <= cfg.breakpoints.tablet) return "tablet";
+    return "desktop";
   }
 
-  function getLayout() {
-    const c = getConfig();
-    const mode = getMode();
-    const item = c[mode];
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    const right = Math.max(0, (width - item.size - item.oppositeInset - item.homeX) * item.travelFraction);
-    root.style.setProperty("--cat-size", item.size + "px");
-    root.style.setProperty("--cat-left", item.homeX + "px");
-    root.style.setProperty("--cat-bottom", item.homeY + "px");
-    return { mode, size: item.size, scale: item.size / 96, height, width, jumpHeight: item.jumpHeight, sideSwitching: item.sideSwitching, rightX: right };
+  function computeLayout(): Layout {
+    const cfg = getConfig();
+    const m = mode();
+    const c = cfg[m];
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const target = vw - c.size - c.oppositeInset;
+    const l: Layout = {
+      mode: m,
+      size: c.size,
+      scale: c.size / 96,
+      jumpHeight: c.jumpHeight,
+      sideSwitching: c.sideSwitching,
+      vw,
+      vh,
+      rightX: Math.max(0, (target - c.homeX) * c.travelFraction),
+    };
+    rig.resize(c.size, (c.size * G.rig.h) / G.rig.w);
+    root.style.setProperty("--cat-size", `${c.size}px`);
+    root.style.setProperty("--cat-left", `${c.homeX}px`);
+    root.style.setProperty("--cat-bottom", `${c.homeY}px`);
+    return l;
   }
 
-  function transition(next: CatState) {
+  function go(next: CatState): boolean {
     if (!ALLOWED[state].includes(next)) return false;
     state = next;
     root.dataset.state = next;
     return true;
   }
 
-  function home() {
-    fall = null;
+  /** Hard reset used only when a jump becomes impossible (resize to mobile, reduced motion toggled). */
+  function forceHome() {
     jump = null;
     side = "left";
     state = "idle-left";
     root.dataset.state = state;
     pos.x = 0;
-    pos.yOffset = 0;
-    pos.rotation = 0;
-    pos.scaleY = 1;
+    pos.y = 0;
+    pos.rot = 0;
+    pos.yaw = 0;
   }
 
-  function setClass(name: string, enabled: boolean) {
-    inner.classList.toggle(name, enabled);
+  const flags = new Map<string, boolean>();
+  function setFlag(name: string, on: boolean) {
+    if (flags.get(name) === on) return;
+    flags.set(name, on);
+    rig.setFlag(name, on);
   }
 
-  function applyTransforms() {
-    root.style.transform = "translate3d(" + pos.x.toFixed(2) + "px," + pos.yOffset.toFixed(2) + "px,0) rotate(" + pos.rotation.toFixed(2) + "deg)";
-    const sx = 1 + (1 - pos.scaleY) * 0.85;
-    inner.style.transform = "scale(" + sx.toFixed(3) + "," + pos.scaleY.toFixed(3) + ")";
-  }
-
-  function readEyes() {
-    for (let i = 0; i < 2; i++) {
-      const rect = eyes[i].getBoundingClientRect();
-      eyeCenter[i].x = rect.left + rect.width / 2;
-      eyeCenter[i].y = rect.top + rect.height / 2;
-    }
-  }
-
-  function startLoop() {
-    if (!started || rafId || document.hidden) return;
-    lastFrame = performance.now();
-    rafId = requestAnimationFrame(frame);
-  }
-
-  function stopLoop() {
-    if (rafId) cancelAnimationFrame(rafId);
-    rafId = 0;
-  }
-
-  function reveal(now: number) {
-    if (started) return;
-    started = true;
-    transition("entering");
-    layout = getLayout();
-    nextBlinkAt = now + randomBetween(config.idle.blinkMinMs, config.idle.blinkMaxMs);
-    nextTwitchAt = now + randomBetween(config.idle.earTwitchMinMs, config.idle.earTwitchMaxMs);
+  // ---- entrance ------------------------------------------------------------
+  function startEntrance(now: number) {
+    if (!go("entering")) return;
+    layout = computeLayout();
+    scheduleIdle(now);
     if (reduced) {
-      transition("idle-left");
+      go("idle-left"); // CSS fades it in; no fall
     } else {
-      pos.yOffset = -(layout.height + layout.size + 60);
-      fall = { velocity: 0, bounces: 0 };
+      pos.y = -(layout.vh + layout.size + 60);
+      fall = { vy: 0, bounces: 0 };
     }
     applyTransforms();
-    detachEntryListeners();
     startLoop();
   }
 
-  function startJump(direction: 1 | -1, now: number) {
-    const next = direction === 1 ? "jumping-right" : "jumping-left";
-    if (!transition(next)) return;
-    jump = { direction, phase: "anticipate", startedAt: now, airAt: 0, fromX: pos.x, toX: direction === 1 ? layout.rightX : 0 };
+  function scheduleIdle(now: number) {
+    const i = getConfig().idle;
+    nextBlinkAt = now + rand(i.blinkMinMs, i.blinkMaxMs) * 0.6;
+    nextTwitchAt = now + rand(i.earTwitchMinMs, i.earTwitchMaxMs);
+    nextLookAt = now + rand(i.lookAroundMinMs, i.lookAroundMaxMs);
   }
 
-  function decide(now: number) {
-    const d = config.detection;
+  // ---- decisions (side switching) -----------------------------------------
+  function startJump(dir: 1 | -1, now: number) {
+    if (!go(dir === 1 ? "jumping-right" : "jumping-left")) return;
+    jump = { dir, phase: "anticipate", t0: now, t1: 0, x0: pos.x, x1: 0 };
+  }
+
+  function decide(now: number, cfg: CatConfig) {
+    const d = cfg.detection;
     const canSwitch = !reduced && layout.sideSwitching;
     const x = cursor.active ? cursor.x : null;
-    const onRight = x !== null && x > layout.width * d.rightThreshold;
-    const stayingRight = x !== null && x > layout.width * d.leaveThreshold;
-    const away = x !== null ? x < layout.width * d.leaveThreshold : d.returnWhenCursorLeaves;
+    const inRightStart = x !== null && x > layout.vw * d.rightThreshold;
+    const inRightKeep = x !== null && x > layout.vw * d.leaveThreshold;
+    const away = x !== null ? x < layout.vw * d.leaveThreshold : d.returnWhenCursorLeaves;
 
     switch (state) {
       case "idle-left":
-        if (canSwitch && now >= cooldownUntil && onRight) {
-          transition("waiting-right");
-          waitStarted = now;
+        if (canSwitch && now >= cooldownUntil && inRightStart) {
+          go("waiting-right");
+          waitStart = now;
         }
         break;
       case "waiting-right":
-        if (!canSwitch || !stayingRight) transition("idle-left");
-        else if (now - waitStarted >= d.delayMs) startJump(1, now);
+        if (!canSwitch || !inRightKeep) go("idle-left"); // cancelled
+        else if (now - waitStart >= d.delayMs) startJump(1, now);
         break;
       case "idle-right":
-        if (!canSwitch) home();
+        if (!canSwitch) forceHome();
         else if (away && now >= cooldownUntil) {
-          transition("waiting-left");
-          waitStarted = now;
+          go("waiting-left");
+          waitStart = now;
         }
         break;
       case "waiting-left":
-        if (!canSwitch) home();
-        else if (!away) transition("idle-right");
-        else if (now - waitStarted >= d.returnDelayMs) startJump(-1, now);
+        if (!canSwitch) forceHome();
+        else if (!away) go("idle-right"); // cursor came back, stay
+        else if (now - waitStart >= d.returnDelayMs) startJump(-1, now);
         break;
       default:
         break;
     }
   }
 
-  function frame(now: number) {
-    rafId = requestAnimationFrame(frame);
-    const dt = clamp((now - lastFrame) / 1000, 0.001, 0.05);
-    lastFrame = now;
-    const nextConfig = getConfig();
-    if (nextConfig !== config) {
-      config = nextConfig;
-      const old = layout;
-      layout = getLayout();
-      if (old.mode !== layout.mode || old.size !== layout.size || old.rightX !== layout.rightX || old.jumpHeight !== layout.jumpHeight || old.sideSwitching !== layout.sideSwitching) home();
-    }
+  // ---- motion --------------------------------------------------------------
+  function stepSpring(dt: number, target: number) {
+    const k = 220;
+    const damping = 14;
+    spring.v += (-k * (spring.sy - target) - damping * spring.v) * dt;
+    spring.sy += spring.v * dt;
+  }
+
+  function stepMotion(now: number, dt: number, cfg: CatConfig) {
+    let springTarget = 1;
 
     if (fall) {
-      fall.velocity += config.entrance.gravity * dt;
-      pos.yOffset += fall.velocity * dt;
-      pos.scaleY = 1.08;
-      if (pos.yOffset >= 0) {
-        const impact = fall.velocity;
-        pos.yOffset = 0;
-        pos.scaleY = 1 - clamp(impact / 3500, 0.1, 0.3);
-        const rebound = impact * config.entrance.restitution;
-        if (fall.bounces >= config.entrance.maxBounces || rebound < 140) {
+      fall.vy += cfg.entrance.gravity * dt;
+      pos.y += fall.vy * dt;
+      springTarget = 1.08; // stretch while falling
+      if (pos.y >= 0) {
+        const impact = fall.vy;
+        pos.y = 0;
+        spring.sy = 1 - clamp(impact / 3500, 0.1, 0.3); // squash on landing
+        spring.v = 0;
+        const rebound = impact * cfg.entrance.restitution;
+        if (fall.bounces >= cfg.entrance.maxBounces || rebound < 140) {
           fall = null;
-          transition("idle-left");
+          go("idle-left");
           cooldownUntil = now + 700;
+          happyUntil = now + 1400;
         } else {
-          fall.velocity = -rebound;
-          fall.bounces++;
+          fall.vy = -rebound;
+          fall.bounces += 1;
         }
       }
     } else if (jump) {
-      if (jump.phase === "anticipate") {
-        const t = clamp((now - jump.startedAt) / config.jump.anticipationMs, 0, 1);
-        pos.scaleY = 0.76;
-        pos.rotation = Math.sin(now * 0.06) * 2.2 * t;
+      const j = jump;
+      if (j.phase === "anticipate") {
+        const t = clamp((now - j.t0) / cfg.jump.anticipationMs, 0, 1);
+        springTarget = 0.76; // crouch
+        pos.rot = Math.sin(now * 0.06) * 2.2 * t; // pre-launch wiggle
+        pos.yaw = j.dir * 10 * t; // start turning toward the landing spot
         if (t >= 1) {
-          jump.phase = "air";
-          jump.airAt = now;
-          jump.toX = jump.direction === 1 ? layout.rightX : 0;
-          pos.scaleY = 1.14;
+          j.phase = "air";
+          j.t1 = now;
+          j.x1 = j.dir === 1 ? layout.rightX : 0;
+          spring.sy = 1.14; // launch stretch
+          spring.v = 0;
         }
       } else {
-        const t = clamp((now - jump.airAt) / config.jump.durationMs, 0, 1);
-        pos.x = jump.fromX + (jump.toX - jump.fromX) * t;
-        pos.yOffset = -layout.jumpHeight * 4 * t * (1 - t);
-        pos.rotation = jump.direction * config.jump.rotationDeg * Math.sin(2 * Math.PI * t);
-        pos.scaleY = 1.06;
+        const t = clamp((now - j.t1) / cfg.jump.durationMs, 0, 1);
+        pos.x = j.x0 + (j.x1 - j.x0) * t; // constant horizontal velocity
+        pos.y = -layout.jumpHeight * 4 * t * (1 - t); // parabola
+        pos.rot = j.dir * cfg.jump.rotationDeg * Math.sin(2 * Math.PI * t);
+        pos.yaw = j.dir * (10 * (1 - t) + cfg.jump.yawDeg * Math.sin(Math.PI * t));
+        springTarget = 1.06;
         if (t >= 1) {
-          pos.x = jump.toX;
-          pos.yOffset = 0;
-          pos.rotation = 0;
-          pos.scaleY = 0.68;
-          side = jump.direction === 1 ? "right" : "left";
+          pos.x = j.x1;
+          pos.y = 0;
+          pos.rot = 0;
+          pos.yaw = 0;
+          spring.sy = 0.68; // landing squash, spring gives the bounce
+          spring.v = 0;
+          side = j.dir === 1 ? "right" : "left";
           jump = null;
-          transition(side === "right" ? "idle-right" : "idle-left");
-          cooldownUntil = now + config.jump.cooldownMs;
+          go(side === "right" ? "idle-right" : "idle-left");
+          cooldownUntil = now + cfg.jump.cooldownMs;
+          happyUntil = now + 1400;
         }
       }
     } else {
+      // resting: follow the target so resizes stay correct
       pos.x = side === "right" ? layout.rightX : 0;
-      pos.rotation = 0;
-      if (hopStarted) {
-        const t = (now - hopStarted) / 380;
+      pos.rot = 0;
+      pos.yaw = 0;
+      let hopY = 0;
+      if (hopStart) {
+        const t = (now - hopStart) / 380;
         if (t >= 1) {
-          hopStarted = 0;
-          pos.scaleY = 0.88;
+          hopStart = 0;
+          spring.sy = 0.88;
+          spring.v = 0;
         } else {
-          pos.yOffset = -16 * layout.scale * 4 * t * (1 - t);
+          hopY = 16 * layout.scale * 4 * t * (1 - t);
         }
-      } else {
-        pos.yOffset = 0;
-        pos.scaleY += (1 - pos.scaleY) * (1 - Math.exp(-14 * dt));
       }
+      pos.y = -hopY;
     }
 
-    if (!reduced && now >= nextBlinkAt) {
-      blinkUntil = now + 120;
-      nextBlinkAt = now + randomBetween(config.idle.blinkMinMs, config.idle.blinkMaxMs);
-    }
-    if (!reduced && !jump && !fall && now >= nextTwitchAt) {
-      twitchUntil = now + 380;
-      twitchSide = Math.random() < 0.5 ? "left" : "right";
-      nextTwitchAt = now + randomBetween(config.idle.earTwitchMinMs, config.idle.earTwitchMaxMs);
-    }
-
-    if (cursor.active || (tapLook && now < tapLook.until) || jump || fall) readEyes();
-    const aim = cursor.active ? cursor : tapLook && now < tapLook.until ? tapLook : null;
-    const dilationTarget = jump?.phase === "anticipate" || fall || now < surpriseUntil ? config.eyes.dilation : 1;
-    const dilation = dilationTarget;
-    const follow = 1 - Math.exp(-config.eyes.smoothness * dt);
-    const angle = (-pos.rotation * Math.PI) / 180;
-    const ca = Math.cos(angle);
-    const sa = Math.sin(angle);
-    const k = layout.size / G.viewBox.w;
-    for (let i = 0; i < 2; i++) {
-      const rx = Math.max(0, (G.eye.rx - G.stroke / 2 - G.pupil.rx * dilation) * config.eyes.movementRadius);
-      const ry = Math.max(0, (G.eye.ry - G.stroke / 2 - G.pupil.ry * dilation) * config.eyes.movementRadius);
-      let ux = 0;
-      let uy = fall ? 0.8 : 0;
-      if (aim) {
-        const dx = aim.x - eyeCenter[i].x;
-        const dy = aim.y - eyeCenter[i].y;
-        const rdx = dx * ca - dy * sa;
-        const rdy = dx * sa + dy * ca;
-        const reach = Math.min(1, Math.hypot(rdx, rdy) / (config.eyes.fullReachDistance * Math.max(k, 0.5)));
-        const theta = Math.atan2(rdy, rdx);
-        ux = Math.cos(theta) * reach;
-        uy = Math.sin(theta) * reach;
-      }
-      pupil[i].x += (ux * rx - pupil[i].x) * follow;
-      pupil[i].y += (uy * ry - pupil[i].y) * follow;
-      pupils[i].setAttribute("transform", "translate(" + (G.eyes[i].cx + pupil[i].x).toFixed(3) + " " + (G.eyes[i].cy + pupil[i].y).toFixed(3) + ") scale(" + dilation.toFixed(3) + ")");
-    }
-
-    inner.classList.toggle("is-crouch", jump?.phase === "anticipate");
-    inner.classList.toggle("is-airborne", jump?.phase === "air");
-    inner.classList.toggle("is-surprised", !!fall || now < surpriseUntil);
-    inner.classList.toggle("is-petted", now < petUntil);
-    inner.classList.toggle("is-excited", !!jump || !!fall || now < surpriseUntil);
-    inner.classList.toggle("is-blinking", now < blinkUntil && !reduced);
-    inner.classList.toggle("twitch-l", now < twitchUntil && twitchSide === "left");
-    inner.classList.toggle("twitch-r", now < twitchUntil && twitchSide === "right");
-    inner.classList.toggle("look-right", state === "waiting-right");
-    inner.classList.toggle("look-left", state === "waiting-left");
-    applyTransforms();
-    decide(now);
+    stepSpring(dt, springTarget);
   }
 
-  const onPointerMove = (event: PointerEvent) => {
-    if (event.pointerType === "touch") return;
-    cursor.x = event.clientX;
-    cursor.y = event.clientY;
+  // ---- idle life -----------------------------------------------------------
+  function stepIdle(now: number, cfg: CatConfig) {
+    const i = cfg.idle;
+
+    if (!reduced) {
+      if (now >= nextBlinkAt) {
+        blinkUntil = now + 120;
+        if (doubleBlinkPending) {
+          doubleBlinkPending = false;
+          nextBlinkAt = now + rand(i.blinkMinMs, i.blinkMaxMs);
+        } else if (Math.random() < i.doubleBlinkChance) {
+          doubleBlinkPending = true;
+          nextBlinkAt = now + 260;
+        } else {
+          nextBlinkAt = now + rand(i.blinkMinMs, i.blinkMaxMs);
+        }
+      }
+      if (!jump && !fall && now >= nextTwitchAt) {
+        twitchUntil = now + 380;
+        twitchSide = Math.random() < 0.5 ? 0 : 1;
+        nextTwitchAt = now + rand(i.earTwitchMinMs, i.earTwitchMaxMs);
+      }
+    }
+
+    if (!cursor.active && !fall) {
+      if (!look && now >= nextLookAt) {
+        look = { x: rand(-1, 1), y: rand(-0.7, 0.7), until: now + rand(700, 1500) };
+      } else if (look && now >= look.until) {
+        look = null;
+        nextLookAt = now + rand(i.lookAroundMinMs, i.lookAroundMaxMs);
+      }
+    } else {
+      look = null;
+    }
+  }
+
+  // ---- DOM writes ----------------------------------------------------------
+  function applyTransforms() {
+    root.style.transform = `translate3d(${pos.x.toFixed(2)}px, ${pos.y.toFixed(2)}px, 0) rotate(${pos.rot.toFixed(2)}deg)`;
+    const sx = 1 + (1 - spring.sy) * 0.85; // roughly volume-preserving
+    inner.style.transform = `scale(${sx.toFixed(3)}, ${spring.sy.toFixed(3)})`;
+    rig.setYaw(pos.yaw);
+  }
+
+  function syncFlags(now: number) {
+    const anticipating = jump?.phase === "anticipate";
+    const airborne = jump?.phase === "air";
+    const surprised = !!fall || now < surpriseUntil;
+    setFlag("is-crouch", anticipating);
+    setFlag("is-airborne", airborne);
+    setFlag("is-surprised", surprised);
+    setFlag("is-excited", !!jump || surprised);
+    setFlag("is-waving", now < waveUntil);
+    setFlag("jump-right", airborne && jump?.dir === 1);
+    setFlag("jump-left", airborne && jump?.dir === -1);
+    setFlag("is-happy", now < happyUntil && !surprised && !anticipating && !airborne);
+    if (root.dataset.side !== side) root.dataset.side = side;
+    const mood = surprised ? "surprised" : now < happyUntil ? "happy" : "";
+    if (root.dataset.mood !== mood) root.dataset.mood = mood; // also handy as a styling / test hook
+    root.toggleAttribute("data-waving", now < waveUntil);
+    setFlag("look-right", state === "waiting-right");
+    setFlag("look-left", state === "waiting-left");
+    setFlag("is-blinking", now < blinkUntil && !surprised && now >= happyUntil);
+    setFlag("twitch-l", now < twitchUntil && twitchSide === 0);
+    setFlag("twitch-r", now < twitchUntil && twitchSide === 1);
+  }
+
+  function readEyeCenters() {
+    rig.eyeCenters(centers);
+  }
+
+  function updatePupils(dt: number, now: number, cfg: CatConfig) {
+    const e = cfg.eyes;
+    const anticipating = jump?.phase === "anticipate";
+    const surprised = !!fall || now < surpriseUntil;
+    const dilateTarget = anticipating || surprised ? e.dilation : 1;
+    dilate += (dilateTarget - dilate) * (1 - Math.exp(-12 * dt));
+
+    const follow = 1 - Math.exp(-e.smoothness * dt);
+    const a = (-pos.rot * Math.PI) / 180; // undo the cat's own tilt so aim stays true
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const aim = cursor.active ? cursor : null;
+
+    rig.setDilate(dilate);
+
+    for (let n = 0; n < 2; n++) {
+      let ux = 0;
+      let uy = 0;
+      if (aim) {
+        const dx = aim.x - centers[n].x;
+        const dy = aim.y - centers[n].y;
+        const rdx = dx * ca - dy * sa;
+        const rdy = dx * sa + dy * ca;
+        const reach = Math.min(1, Math.hypot(rdx, rdy) / e.fullReachDistance);
+        const angle = Math.atan2(rdy, rdx); // the googly-eyes maths
+        ux = Math.cos(angle) * reach;
+        uy = Math.sin(angle) * reach;
+      } else if (fall) {
+        uy = 0.8; // watch the ground coming
+      } else if (look) {
+        ux = look.x;
+        uy = look.y;
+      }
+      const p = pupilPos[n];
+      p.x += (ux * e.movementRadius - p.x) * follow;
+      p.y += (uy * e.movementRadius - p.y) * follow;
+      rig.setEye(n, p.x, p.y);
+    }
+  }
+
+  /** Subtle 3D head turn toward the cursor (never more than a few degrees). */
+  function updateHead(dt: number, now: number, cfg: CatConfig) {
+    const h = cfg.head;
+    let ty = 0;
+    let tp = 0;
+    if (!reduced) {
+      if (cursor.active) {
+        const cx = (centers[0].x + centers[1].x) / 2;
+        const cy = (centers[0].y + centers[1].y) / 2;
+        ty = clamp((cursor.x - cx) / (layout.vw * 0.45), -1, 1) * h.maxYaw;
+        tp = -clamp((cursor.y - cy) / (layout.vh * 0.45), -1, 1) * h.maxPitch;
+      } else if (look) {
+        ty = look.x * h.maxYaw * 0.5;
+        tp = -look.y * h.maxPitch * 0.5;
+      }
+      ty += Math.sin(now / 1900) * 1.6; // tiny idle head drift
+      tp += Math.sin(now / 2300 + 1) * 1;
+    }
+    let tr = 0;
+    if (!reduced) {
+      if (state === "waiting-right") tr = 6;
+      else if (state === "waiting-left") tr = -6;
+      if (now < tiltUntil) tr = tiltDir * 11; // playful tilt after a click
+    }
+    const f = 1 - Math.exp(-h.smoothness * dt);
+    headYaw += (ty - headYaw) * f;
+    headPitch += (tp - headPitch) * f;
+    headRoll += (tr - headRoll) * f;
+    rig.setHead(headYaw, headPitch, headRoll);
+  }
+
+  /** Tail + scarf follow-through, driven by the body's own velocity. */
+  function stepSecondary(now: number, dt: number, cfg: CatConfig) {
+    const sc = cfg.secondary;
+    const vx = (pos.x - prevX) / dt;
+    const vy = (pos.y - prevY) / dt;
+    prevX = pos.x;
+    prevY = pos.y;
+    const sm = 1 - Math.exp(-14 * dt);
+    velX += (vx - velX) * sm;
+    velY += (vy - velY) * sm;
+
+    const t = now / 1000;
+    const calm = reduced;
+    const excited = !!jump || !!fall || now < surpriseUntil;
+    const period = cfg.idle.tailDurationSec * (excited ? 0.35 : 1);
+    const sw = calm ? 0 : Math.sin((t * 2 * Math.PI) / period);
+
+    const tailTargets = TAIL_REST.map((r, i) => {
+      const drag = calm ? 0 : clamp(-velX * 0.006 * (1 + i * 0.5), -40, 40);
+      return r + sw * sc.tailSwayDeg * (0.5 + 0.35 * i) + drag;
+    });
+    stepChain(tailChain, tailTargets, [70, 55, 42, 32], [9, 7.5, 6.5, 5.5], dt);
+
+    const speed = Math.min(1, Math.hypot(velX, velY) / 700);
+    // moving right → fabric trails left → positive (clockwise) rotation
+    const wind = calm ? 0 : clamp(velX / sc.windSpeed, -1, 1) * sc.scarfWindDeg;
+    const mk = (phase: number, rest: number[], gain: number) =>
+      rest.map((r, i) => {
+        const sway = calm ? 0 : Math.sin(t * 1.7 + phase + i * 0.5) * sc.scarfSwayDeg * (0.6 + 0.5 * i);
+        const flutter = calm ? 0 : Math.sin(t * 38 + i * 1.7 + phase) * speed * 7 * (0.4 + 0.3 * i);
+        return r + sway + wind * gain * [0.55, 0.35, 0.25][i] + flutter;
+      });
+    stepChain(scarfAChain, mk(0, [-5, 0, 0], 1), [90, 60, 40], [10, 7, 5.5], dt);
+    stepChain(scarfBChain, mk(1.3, [9, 0, 0], 0.9), [85, 56, 38], [10, 7, 5.5], dt);
+
+    rig.setTail(tailChain.a);
+    rig.setScarf(scarfAChain.a, scarfBChain.a);
+  }
+
+  // ---- loop ----------------------------------------------------------------
+  function frame(now: number) {
+    rafId = requestAnimationFrame(frame);
+    const dt = clamp((now - last) / 1000, 0.001, 0.05);
+    last = now;
+    const cfg = getConfig();
+
+    readEyeCenters(); // reads first...
+    stepMotion(now, dt, cfg);
+    stepIdle(now, cfg);
+    decide(now, cfg);
+    applyTransforms(); // ...then writes
+    syncFlags(now);
+    updatePupils(dt, now, cfg);
+    updateHead(dt, now, cfg);
+    stepSecondary(now, dt, cfg);
+    rig.render(now, dt);
+  }
+
+  function startLoop() {
+    if (rafId || !started) return;
+    last = performance.now();
+    rafId = requestAnimationFrame(frame);
+  }
+  function stopLoop() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+
+  // ---- events --------------------------------------------------------------
+  const onPointerMove = (e: PointerEvent) => {
+    if (e.pointerType === "touch") return;
+    cursor.x = e.clientX;
+    cursor.y = e.clientY;
     cursor.active = true;
   };
-  const onMouseOut = (event: MouseEvent) => {
-    if (!event.relatedTarget) cursor.active = false;
+
+  const onMouseOut = (e: MouseEvent) => {
+    if (!e.relatedTarget) cursor.active = false; // left the window
   };
-  const onPet = () => {
+
+  /**
+   * Click / tap / Enter / Space on the cat (it is a real <button>, so the browser
+   * maps Enter and Space to "click" for us). Playful reaction only: a hop, a
+   * blink, a head tilt and a happy face. No tooltip, no chat.
+   */
+  const onCatClick = () => {
+    if (!started) return;
     const now = performance.now();
-    if (!started || now - lastPetAt < 500) return;
-    lastPetAt = now;
-    petUntil = now + 950;
-    surpriseUntil = 0;
-    tapLook = cursor.active ? { x: cursor.x, y: cursor.y, until: now + 900 } : { x: layout.width * (side === "left" ? 0.35 : 0.65), y: layout.height * 0.45, until: now + 900 };
-    if (!reduced && !jump && !fall && !hopStarted) hopStarted = now;
+    if (now - lastClickAt < 700) return;
+    lastClickAt = now;
+    tiltDir = tiltDir === 1 ? -1 : 1;
+    tiltUntil = now + 900;
+    happyUntil = now + 1500;
+    waveUntil = now + 1500;
+    blinkUntil = now + 140;
+    if (!reduced && !jump && !fall && !hopStart) hopStart = now;
   };
-  const onPetKey = (event: KeyboardEvent) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    onPet();
-  };
-  const onTouch = (event: PointerEvent) => {
-    if (event.pointerType !== "touch") return;
+
+  const KEYS = new Set(["PageDown", "PageUp", "ArrowDown", "ArrowUp", "End", "Home", " ", "Spacebar"]);
+  const onUserScroll = (e?: Event) => {
+    if (started) return;
+    if (e instanceof KeyboardEvent && !KEYS.has(e.key)) return;
     const now = performance.now();
-    if (!started && getMode() === "mobile" && now >= armedAt) reveal(now);
-    if (!started || now - lastTapAt < 800) return;
-    lastTapAt = now;
-    tapLook = { x: event.clientX, y: event.clientY, until: now + 1200 };
-    surpriseUntil = now + 700;
-    if (!reduced && !jump && !fall && !hopStarted) hopStarted = now;
+    if (now < armedAt) return;
+    started = true;
+    detachEntryListeners();
+    startEntrance(now);
   };
-  const keys = new Set(["PageDown", "PageUp", "ArrowDown", "ArrowUp", "End", "Home", " ", "Spacebar"]);
-  const onEntry = (event?: Event) => {
-    if (started || (event instanceof KeyboardEvent && !keys.has(event.key)) || performance.now() < armedAt) return;
-    reveal(performance.now());
+
+  const onResize = () => {
+    layout = computeLayout();
+    if (!layout.sideSwitching && side === "right" && !jump) forceHome();
   };
+
+  const onReducedChange = () => {
+    reduced = reducedMql.matches;
+    if (reduced && (jump || side === "right")) {
+      fall = null;
+      forceHome();
+    }
+  };
+
+  const onVisibility = () => {
+    if (document.hidden) stopLoop();
+    else startLoop();
+  };
+
   const entryTargets: Array<[EventTarget, string, AddEventListenerOptions]> = [
     [window, "scroll", { passive: true, capture: true }],
     [window, "wheel", { passive: true }],
@@ -349,52 +611,44 @@ export function createCatEngine(els: CatElements, getConfig: () => CatConfig): (
     [window, "keydown", { passive: true }],
   ];
   function detachEntryListeners() {
-    entryTargets.forEach(([target, type, options]) => target.removeEventListener(type, onEntry as EventListener, options));
+    entryTargets.forEach(([t, type, opt]) => t.removeEventListener(type, onUserScroll as EventListener, opt));
   }
-  const onResize = () => {
-    const previous = layout;
-    layout = getLayout();
-    if (started && (previous.mode !== layout.mode || previous.size !== layout.size || previous.rightX !== layout.rightX || previous.jumpHeight !== layout.jumpHeight || previous.sideSwitching !== layout.sideSwitching)) home();
-  };
-  const onReducedMotion = () => {
-    reduced = reducedMql.matches;
-    if (reduced) {
-      const wasMoving = !!fall || !!jump || side === "right";
-      fall = null;
-      jump = null;
-      if (wasMoving && started) home();
-      pos.yOffset = 0;
-      pos.rotation = 0;
-      pos.scaleY = 1;
-      applyTransforms();
-    }
-  };
-  const onVisibility = () => document.hidden ? stopLoop() : startLoop();
 
+  // ---- init ----------------------------------------------------------------
   root.dataset.state = "hidden";
-  pos.yOffset = -(layout.height + layout.size + 60);
+  root.dataset.side = "left";
+  pos.y = -(layout.vh + layout.size + 60);
   applyTransforms();
-  entryTargets.forEach(([target, type, options]) => target.addEventListener(type, onEntry as EventListener, options));
-  root.addEventListener("click", onPet);
-  root.addEventListener("keydown", onPetKey);
+  rig.setTail(tailChain.a);
+  rig.setScarf(scarfAChain.a, scarfBChain.a);
+  const trigger = getConfig().entrance;
+  if (trigger.trigger === "scroll") {
+    entryTargets.forEach(([t, type, opt]) => t.addEventListener(type, onUserScroll as EventListener, opt));
+  } else {
+    entranceTimer = window.setTimeout(() => {
+      if (started) return;
+      started = true;
+      startEntrance(performance.now());
+    }, trigger.delayMs);
+  }
+  inner.addEventListener("click", onCatClick);
   window.addEventListener("pointermove", onPointerMove, { passive: true });
-  window.addEventListener("pointerdown", onTouch, { passive: true });
   window.addEventListener("resize", onResize, { passive: true });
   document.addEventListener("mouseout", onMouseOut);
   document.addEventListener("visibilitychange", onVisibility);
-  reducedMql.addEventListener("change", onReducedMotion);
+  reducedMql.addEventListener("change", onReducedChange);
 
-  return () => {
+  return function destroy() {
     stopLoop();
+    window.clearTimeout(entranceTimer);
+    rig.destroy();
     started = false;
     detachEntryListeners();
-    root.removeEventListener("click", onPet);
-    root.removeEventListener("keydown", onPetKey);
+    inner.removeEventListener("click", onCatClick);
     window.removeEventListener("pointermove", onPointerMove);
-    window.removeEventListener("pointerdown", onTouch);
     window.removeEventListener("resize", onResize);
     document.removeEventListener("mouseout", onMouseOut);
     document.removeEventListener("visibilitychange", onVisibility);
-    reducedMql.removeEventListener("change", onReducedMotion);
+    reducedMql.removeEventListener("change", onReducedChange);
   };
 }
