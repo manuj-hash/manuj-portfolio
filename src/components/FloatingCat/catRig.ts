@@ -51,6 +51,30 @@ export function createNullRig(): CatRig {
 type V3 = [number, number, number];
 type M4 = Float32Array;
 
+const DEBUG = import.meta.env.DEV;
+
+function webglErrorName(gl: WebGLRenderingContext, error: number): string {
+  const names: Record<number, string> = {
+    [gl.INVALID_ENUM]: "INVALID_ENUM",
+    [gl.INVALID_VALUE]: "INVALID_VALUE",
+    [gl.INVALID_OPERATION]: "INVALID_OPERATION",
+    [gl.INVALID_FRAMEBUFFER_OPERATION]: "INVALID_FRAMEBUFFER_OPERATION",
+    [gl.OUT_OF_MEMORY]: "OUT_OF_MEMORY",
+    [gl.CONTEXT_LOST_WEBGL]: "CONTEXT_LOST_WEBGL",
+  };
+  return names[error] ?? `0x${error.toString(16)}`;
+}
+
+function readWebGLErrors(gl: WebGLRenderingContext): string[] {
+  const errors: string[] = [];
+  let error = gl.getError();
+  while (error !== gl.NO_ERROR) {
+    errors.push(webglErrorName(gl, error));
+    error = gl.getError();
+  }
+  return errors;
+}
+
 const RAD = Math.PI / 180;
 const ident = (): M4 => {
   const m = new Float32Array(16);
@@ -244,12 +268,29 @@ function buildMesh(gl: WebGLRenderingContext, nu: number, nv: number, fn: Fn): M
       const d = c + 1;
       idx.push(a, c, b, b, c, d);
     }
-  const vbo = gl.createBuffer()!;
+  if (pos.length === 0 || idx.length === 0) {
+    throw new Error(`[FloatingCat] Empty mesh generated: vertices=${pos.length}, indices=${idx.length}`);
+  }
+  const vbo = gl.createBuffer();
+  const ibo = gl.createBuffer();
+  if (!vbo || !ibo) {
+    throw new Error(`[FloatingCat] WebGL buffer creation failed: ${readWebGLErrors(gl).join(", ") || "unknown error"}`);
+  }
   gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
   gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-  const ibo = gl.createBuffer()!;
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+  if (DEBUG) {
+    const vertexBytes = gl.getBufferParameter(gl.ARRAY_BUFFER, gl.BUFFER_SIZE);
+    const indexBytes = gl.getBufferParameter(gl.ELEMENT_ARRAY_BUFFER, gl.BUFFER_SIZE);
+    console.info("[FloatingCat] mesh generated", {
+      vertices: pos.length,
+      indices: idx.length,
+      vertexBytes,
+      indexBytes,
+    });
+  }
+
   return { vbo, ibo, count: idx.length };
 }
 
@@ -441,32 +482,92 @@ export function createCatRig(
     premultipliedAlpha: true,
     powerPreference: "low-power",
   });
-  if (!gl) return null;
+  if (!gl) {
+    console.error("[FloatingCat] WebGL context creation failed", {
+      canvasWidth: canvas.width,
+      canvasHeight: canvas.height,
+      cssWidth: canvas.clientWidth,
+      cssHeight: canvas.clientHeight,
+    });
+    return null;
+  }
+  if (gl.isContextLost()) {
+    console.error("[FloatingCat] WebGL context is already lost during initialization");
+    return null;
+  }
   canvas.style.backgroundColor = "transparent";
   gl.clearColor(0, 0, 0, 0);
+  if (DEBUG) {
+    console.info("[FloatingCat] WebGL context created", {
+      version: gl.getParameter(gl.VERSION),
+      renderer: gl.getParameter(gl.RENDERER),
+      drawingBuffer: [gl.drawingBufferWidth, gl.drawingBufferHeight],
+      attributes: gl.getContextAttributes(),
+    });
+  }
+
+  let contextLost = false;
+  const onContextLost = (event: Event) => {
+    event.preventDefault();
+    contextLost = true;
+    console.error("[FloatingCat] WebGL context lost during rendering");
+  };
+  const onContextRestored = () => {
+    contextLost = false;
+    console.warn("[FloatingCat] WebGL context restored; remount the cat to rebuild resources");
+  };
+  canvas.addEventListener("webglcontextlost", onContextLost, false);
+  canvas.addEventListener("webglcontextrestored", onContextRestored, false);
 
   const compile = (type: number, src: string) => {
-    const s = gl.createShader(type)!;
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-      console.warn("[FloatingCat] shader error:", gl.getShaderInfoLog(s));
+    const s = gl.createShader(type);
+    if (!s) {
+      console.error("[FloatingCat] WebGL shader creation failed", {
+        type,
+        errors: readWebGLErrors(gl),
+      });
       return null;
     }
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      console.error("[FloatingCat] WebGL shader compilation failed", {
+        type,
+        log: gl.getShaderInfoLog(s),
+        errors: readWebGLErrors(gl),
+      });
+      gl.deleteShader(s);
+      return null;
+    }
+    if (DEBUG) console.info("[FloatingCat] WebGL shader compiled", { type });
     return s;
   };
   const vs = compile(gl.VERTEX_SHADER, VS);
   const fs = compile(gl.FRAGMENT_SHADER, FS);
   if (!vs || !fs) return null;
-  const prog = gl.createProgram()!;
+  const prog = gl.createProgram();
+  if (!prog) {
+    console.error("[FloatingCat] WebGL program creation failed", {
+      errors: readWebGLErrors(gl),
+    });
+    return null;
+  }
   gl.attachShader(prog, vs);
   gl.attachShader(prog, fs);
   gl.bindAttribLocation(prog, 0, "aPos");
   gl.bindAttribLocation(prog, 1, "aNor");
   gl.bindAttribLocation(prog, 2, "aUv");
   gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    console.error("[FloatingCat] WebGL program linking failed", {
+      log: gl.getProgramInfoLog(prog),
+      errors: readWebGLErrors(gl),
+    });
+    gl.deleteProgram(prog);
+    return null;
+  }
   gl.useProgram(prog);
+  if (DEBUG) console.info("[FloatingCat] WebGL program linked");
 
   const U = (n: string) => gl.getUniformLocation(prog, n);
   const u = {
@@ -498,6 +599,7 @@ export function createCatRig(
   const mArcHappy = buildMesh(gl, 20, 8, arcFn(28, 152, 0.1));
   const mArcSmile = buildMesh(gl, 16, 8, arcFn(188, 352, 0.14));
   const mArcBrow = buildMesh(gl, 16, 8, arcFn(48, 132, 0.1));
+  const meshes = [mSphere, mEar, mSup, ...mRoll, mArcHappy, mArcSmile, mArcBrow];
 
   // camera (fixed): slightly above, looking down at the cat
   const CAM: V3 = [0, 1.9, 6.9];
@@ -534,6 +636,8 @@ export function createCatRig(
   let matHead: M4 = ident();
   let rectCache = { left: 0, top: 0, width: 1, height: 1 };
   let cssW = 100;
+  let drawCalls = 0;
+  let firstFrameLogged = false;
 
   function setMat(m: Mat) {
     gl!.uniform1i(u.mode, m.mode);
@@ -568,6 +672,7 @@ export function createCatRig(
     gl!.vertexAttribPointer(1, 3, gl!.FLOAT, false, 32, 12);
     gl!.vertexAttribPointer(2, 2, gl!.FLOAT, false, 32, 24);
     gl!.drawElements(gl!.TRIANGLES, mesh.count, gl!.UNSIGNED_SHORT, 0);
+    drawCalls += 1;
   }
 
   // materials
@@ -586,6 +691,17 @@ export function createCatRig(
     0.82 + 0.2 * Math.sqrt(Math.max(0, 1 - (x / 0.3) ** 2 - ((y - 0.32) / 0.2) ** 2));
 
   function render(now: number, dt: number) {
+    if (contextLost) return;
+    if (canvas.width < 2 || canvas.height < 2 || gl.drawingBufferWidth < 2 || gl.drawingBufferHeight < 2) {
+      if (!firstFrameLogged) {
+        console.error("[FloatingCat] WebGL drawing buffer has invalid size", {
+          canvas: [canvas.width, canvas.height],
+          drawingBuffer: [gl.drawingBufferWidth, gl.drawingBufferHeight],
+          css: [canvas.clientWidth, canvas.clientHeight],
+        });
+      }
+      return;
+    }
     const f = (n: string) => !!flags.get(n);
     st.blink = approach(st.blink, f("is-blinking") ? 1 : 0, 30, dt);
     st.happy = approach(st.happy, f("is-happy") ? 1 : 0, 14, dt);
@@ -789,6 +905,18 @@ export function createCatRig(
         draw(mSphere, chain(Mk, T(0, -0.115, 0), S(0.034)), red);
       });
     }
+
+    if (!firstFrameLogged) {
+      firstFrameLogged = true;
+      const errors = readWebGLErrors(gl);
+      console.info("[FloatingCat] first WebGL frame rendered", {
+        canvas: [canvas.width, canvas.height],
+        drawingBuffer: [gl.drawingBufferWidth, gl.drawingBufferHeight],
+        viewport: gl.getParameter(gl.VIEWPORT),
+        drawCalls,
+        errors,
+      });
+    }
   }
 
   // ---- public API
@@ -797,6 +925,13 @@ export function createCatRig(
     const dpr = Math.min(window.devicePixelRatio || 1, getDprCap());
     canvas.width = Math.max(2, Math.round(w * dpr));
     canvas.height = Math.max(2, Math.round(h * dpr));
+    if (DEBUG) {
+      console.info("[FloatingCat] canvas resized", {
+        css: [w, h],
+        drawingBuffer: [canvas.width, canvas.height],
+        dpr,
+      });
+    }
   };
 
   return {
@@ -837,8 +972,15 @@ export function createCatRig(
     setFlag: (n, on) => void flags.set(n, on),
     render,
     destroy() {
-      const lose = gl.getExtension("WEBGL_lose_context");
-      lose?.loseContext();
+      canvas.removeEventListener("webglcontextlost", onContextLost);
+      canvas.removeEventListener("webglcontextrestored", onContextRestored);
+      meshes.forEach((mesh) => {
+        gl.deleteBuffer(mesh.vbo);
+        gl.deleteBuffer(mesh.ibo);
+      });
+      gl.deleteProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
     },
   };
 }

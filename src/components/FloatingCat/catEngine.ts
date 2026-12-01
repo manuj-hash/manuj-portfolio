@@ -56,13 +56,16 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 export function createCatEngine(els: CatElements, getConfig: () => CatConfig): () => void {
   const { root, inner, canvas } = els;
   // The 3D renderer. If WebGL is unavailable we keep running with a no-op rig.
-  const rig =
-    createCatRig(
-      canvas,
-      () => (window.matchMedia("(hover: none) and (pointer: coarse)").matches ? 1.5 : 2),
-      () => window.matchMedia("(hover: none) and (pointer: coarse)").matches,
-      getConfig().colors,
-    ) ?? createNullRig();
+  const renderer = createCatRig(
+    canvas,
+    () => (window.matchMedia("(hover: none) and (pointer: coarse)").matches ? 1.5 : 2),
+    () => window.matchMedia("(hover: none) and (pointer: coarse)").matches,
+    getConfig().colors,
+  );
+  if (!renderer) {
+    console.error("[FloatingCat] Renderer initialization failed; the cat will remain invisible");
+  }
+  const rig = renderer ?? createNullRig();
 
   const reducedMql = window.matchMedia("(prefers-reduced-motion: reduce)");
   const coarseMql = window.matchMedia("(hover: none) and (pointer: coarse)");
