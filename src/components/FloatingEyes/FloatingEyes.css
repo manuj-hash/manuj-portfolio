@@ -1,0 +1,68 @@
+/* Fixed-position eyes with page-specific landing positions. */
+.floating-eyes {
+  --eye-size: clamp(62px, 7.4vw, 104px);
+  position: fixed; z-index: 35; display: flex; align-items: center;
+  gap: clamp(7px, 1vw, 13px); width: max-content; pointer-events: none;
+  perspective: 700px; filter: drop-shadow(0 12px 24px rgba(0,0,0,.42));
+  transition: left 900ms cubic-bezier(.18,.82,.22,1), top 900ms cubic-bezier(.18,.82,.22,1),
+    right 900ms cubic-bezier(.18,.82,.22,1), bottom 900ms cubic-bezier(.18,.82,.22,1);
+  will-change: left, top, right, bottom, transform;
+}
+.floating-eyes[data-section="home"] { right: clamp(28px,7vw,110px); bottom: 11vh; }
+.floating-eyes[data-section="expertise"] { right: clamp(24px,8vw,120px); top: 22vh; }
+.floating-eyes[data-section="history"] { left: clamp(24px,7vw,105px); bottom: 12vh; }
+.floating-eyes[data-section="projects"] { right: clamp(24px,7vw,105px); bottom: 13vh; }
+.floating-eyes[data-section="contact"] { left: 50%; margin-left: calc((var(--eye-size) + clamp(7px, 1vw, 13px)) * -1); top: 17vh; }
+.floating-eyes.eyes-arriving { animation: eyes-land 850ms cubic-bezier(.18,.82,.22,1) both; }
+@keyframes eyes-land {
+  0% { opacity: .35; translate: 0 -58px; scale: .94; }
+  68% { opacity: 1; translate: 0 7px; scale: 1.015; }
+  100% { opacity: 1; translate: 0 0; scale: 1; }
+}
+.floating-eye { width: var(--eye-size); height: calc(var(--eye-size) * .78); position: relative; transform-style: preserve-3d; animation: eye-idle 6.5s ease-in-out infinite; }
+.floating-eye--right { animation-delay: -2.4s; }
+.floating-eye__socket {
+  position: absolute; inset: 0; border-radius: 50%; padding: 3px;
+  background: radial-gradient(ellipse at 50% 90%, #6c7078 0%, #22252b 42%, #08090c 72%);
+  box-shadow: inset 0 -7px 10px rgba(0,0,0,.5), 0 8px 20px rgba(0,0,0,.35); transform: rotateX(5deg);
+}
+.floating-eye__sclera {
+  position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 50%;
+  background: radial-gradient(ellipse at 28% 18%, #fff 0%, rgba(255,255,255,.92) 17%, transparent 43%),
+    radial-gradient(ellipse at 70% 82%, #aeb5c0 0%, #e4e7eb 28%, #fff 62%, #d5d9df 100%);
+  box-shadow: inset 0 5px 9px rgba(255,255,255,.9), inset 0 -8px 13px rgba(40,47,58,.25), 0 1px 2px rgba(255,255,255,.75);
+}
+.floating-eye__iris {
+  position: absolute; left: 50%; top: 50%; width: 43%; aspect-ratio: 1; border-radius: 50%;
+  margin: -21.5% 0 0 -21.5%;
+  background: radial-gradient(circle, #090a0e 0 24%, transparent 25%),
+    radial-gradient(circle, #6b351b 25%, #b56a32 42%, #e2a35d 55%, #75401f 69%, #2b1b14 74%, #101114 77%, #b7c0cb 79%, #26303b 83%, transparent 85%);
+  box-shadow: inset 0 0 7px rgba(0,0,0,.8), 0 1px 5px rgba(0,0,0,.28);
+  will-change: transform; transition: transform 90ms linear;
+}
+.floating-eye__pupil { position: absolute; width: 44%; height: 44%; left: 28%; top: 28%; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #25262a, #050609 60%, #000); }
+.floating-eye__glint { position: absolute; z-index: 2; border-radius: 50%; background: rgba(255,255,255,.98); pointer-events: none; }
+.floating-eye__glint--large { width: 22%; height: 22%; top: 17%; left: 19%; filter: blur(.2px); }
+.floating-eye__glint--small { width: 9%; height: 9%; right: 20%; bottom: 23%; }
+.floating-eye__lid {
+  position: absolute; z-index: 4; inset: -2% -1% 48%; border-radius: 50% 50% 10% 10%;
+  transform: scaleY(0); transform-origin: top;
+  background: linear-gradient(180deg, #cbd0d8, #f5f6f8 70%, #c8ced7);
+  box-shadow: 0 4px 8px rgba(40,45,55,.2); pointer-events: none;
+}
+.floating-eye__lid.is-blinking { animation: eye-blink 145ms ease-in-out both; }
+.floating-eye__lower-shade { position: absolute; left: 10%; right: 10%; bottom: -5%; height: 17%; border-radius: 50%; background: radial-gradient(ellipse, rgba(0,0,0,.25), transparent 70%); filter: blur(5px); pointer-events: none; }
+@keyframes eye-blink { 0% { transform: scaleY(0); } 45%,65% { transform: scaleY(1.08); } 100% { transform: scaleY(0); } }
+@keyframes eye-idle { 0%,100% { transform: translateY(0) rotateX(0); } 50% { transform: translateY(-3px) rotateX(1.5deg); } }
+@media (max-width: 767px) {
+  .floating-eyes { --eye-size: clamp(48px,14vw,70px); gap: 6px; }
+  .floating-eyes[data-section="home"] { right: 18px; bottom: 12vh; }
+  .floating-eyes[data-section="expertise"] { right: 16px; top: 16vh; }
+  .floating-eyes[data-section="history"] { left: 16px; bottom: 10vh; }
+  .floating-eyes[data-section="projects"] { right: 16px; bottom: 11vh; }
+  .floating-eyes[data-section="contact"] { left: 50%; margin-left: calc((var(--eye-size) + 6px) * -1); top: 12vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .floating-eyes, .floating-eye, .floating-eye__lid { animation: none !important; transition: none !important; }
+  .floating-eye__iris { transition: none; }
+}
