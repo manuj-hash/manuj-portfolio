@@ -81,7 +81,7 @@ export default function InlineEyes() {
 
     const expertiseThreshold = () =>
       expertise.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.22;
-    const heroReturnThreshold = () => window.innerHeight * 0.58;
+    const heroReturnThreshold = () => window.innerHeight * 0.2;
 
     setAt(false, true);
 
