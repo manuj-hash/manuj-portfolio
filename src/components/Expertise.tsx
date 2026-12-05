@@ -18,6 +18,7 @@ export default function Expertise() {
           <h2 className="font-display font-bold text-white text-4xl sm:text-5xl mb-12">
             Skills &amp; <span className="text-crimson">Interests</span>
           </h2>
+          <div id="expertise-eyes-target" className="flex h-0 justify-end" aria-hidden="true" />
         </div>
 
         <div className="grid md:grid-cols-2 gap-8">
