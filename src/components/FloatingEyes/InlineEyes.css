@@ -1,91 +1,11 @@
-/* Inline eyes in the hero, then dock them at a steady spot in each section. */
-.inline-eyes {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  width: 53px;
-  height: 35px;
-  margin: 0 2px;
-  vertical-align: -0.28em;
-  background: transparent;
-  border: 0;
-  outline: 0;
-  box-shadow: none;
-  border-radius: 0;
-  z-index: 60;
-}
-.inline-eyes--docked {
-  position: fixed;
-  margin: 0;
-  vertical-align: initial;
-  pointer-events: none;
-  transition: top 850ms cubic-bezier(.18,.82,.22,1), right 850ms cubic-bezier(.18,.82,.22,1), bottom 850ms cubic-bezier(.18,.82,.22,1), left 850ms cubic-bezier(.18,.82,.22,1);
-}
-.inline-eyes--docked:not(.inline-eyes--landed) {
-  opacity: 0;
-  transform: translateY(-75px);
-}
-.inline-eyes--docked.inline-eyes--landed {
-  opacity: 1;
-  transform: translateY(0);
-  animation: eyes-drop-in 720ms cubic-bezier(.18,.82,.22,1) both;
-}
-.inline-eyes--docked[data-section="expertise"] { right: clamp(22px, 8vw, 116px); top: 19vh; }
-.inline-eyes--docked[data-section="history"] { left: clamp(22px, 8vw, 116px); bottom: 14vh; }
-.inline-eyes--docked[data-section="projects"] { right: clamp(22px, 8vw, 116px); bottom: 15vh; }
-.inline-eyes--docked[data-section="contact"] { left: 50%; top: 16vh; transform: translate(-50%, -75px); }
-.inline-eyes--docked.inline-eyes--landed[data-section="contact"] { transform: translate(-50%, 0); }
-@keyframes eyes-drop-in {
-  0% { opacity: 0; translate: 0 -70px; }
-  72% { opacity: 1; translate: 0 7px; }
-  100% { opacity: 1; translate: 0 0; }
-}
-.inline-eye {
-  position: relative;
-  display: block;
-  width: 23px;
-  height: 29px;
-  overflow: hidden;
-  border-radius: 48% 48% 45% 45%;
-  background: linear-gradient(145deg, #d8e8f4, #a9c5db 52%, #7698b4);
-  box-shadow: inset 1px 2px 3px rgba(255,255,255,.75), inset -2px -3px 5px rgba(30,61,89,.28), 0 1px 2px rgba(0,0,0,.35);
-}
-.inline-eye__white {
-  position: absolute;
-  inset: 2px;
-  overflow: hidden;
-  border-radius: inherit;
-  background: radial-gradient(ellipse at 35% 24%, #f8fcff, #e0edf6 48%, #a9c1d5);
-}
-.inline-eye__iris {
-  position: absolute;
-  width: 14px;
-  height: 16px;
-  left: 50%;
-  top: 50%;
-  margin: -8px 0 0 -7px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #071421 0 29%, #173d5c 31% 48%, #4e83a9 58%, #b5d5e9 72%, #41647e 82%);
-  box-shadow: inset 0 0 3px rgba(0,0,0,.8), 0 0 2px rgba(10,35,56,.55);
-  transition: transform 75ms linear;
-}
-.inline-eye__pupil { position: absolute; inset: 3px 4px; border-radius: 50%; background: radial-gradient(circle at 35% 25%, #142332, #02070d 68%); }
-.inline-eye__shine { position: absolute; z-index: 2; top: 2px; left: 3px; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 3px 2px 3px rgba(255,255,255,.28); }
-.inline-eye__lid { position: absolute; z-index: 3; inset: 0 0 50%; border-radius: 50% 50% 12% 12%; transform: scaleY(0); transform-origin: top; background: linear-gradient(180deg, #8daec8, #d7e7f2 75%, #a9c3d8); pointer-events: none; }
-.inline-eye__lid.is-blinking { animation: inline-eye-blink 135ms ease-in-out both; }
-@keyframes inline-eye-blink { 0%,100% { transform: scaleY(0); } 45%,65% { transform: scaleY(1.08); } }
-@media (max-width: 767px) {
-  .inline-eyes { width: 47px; height: 32px; gap: 2px; }
-  .inline-eye { width: 21px; height: 26px; }
-  .inline-eyes--docked[data-section="expertise"] { right: 16px; top: 16vh; }
-  .inline-eyes--docked[data-section="history"] { left: 16px; bottom: 11vh; }
-  .inline-eyes--docked[data-section="projects"] { right: 16px; bottom: 12vh; }
-  .inline-eyes--docked[data-section="contact"] { left: 50%; top: 12vh; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .inline-eyes--docked { transition: none; animation: none !important; }
-  .inline-eye__iris { transition: none; }
-  .inline-eye__lid.is-blinking { animation: none; }
-}
+.inline-eyes{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;gap:3px;width:53px;height:35px;margin:0 2px;vertical-align:-.28em;border-radius:3px;background:linear-gradient(145deg,rgba(125,164,190,.22),rgba(43,78,111,.42));box-shadow:inset 0 0 0 1px rgba(186,215,237,.2),0 2px 8px rgba(0,0,0,.25)}
+.inline-eye{position:relative;display:block;width:23px;height:29px;overflow:hidden;border-radius:48% 48% 45% 45%;background:linear-gradient(145deg,#d8e8f4,#a9c5db 52%,#7698b4);box-shadow:inset 1px 2px 3px rgba(255,255,255,.75),inset -2px -3px 5px rgba(30,61,89,.28),0 1px 2px rgba(0,0,0,.35)}
+.inline-eye__white{position:absolute;inset:2px;overflow:hidden;border-radius:inherit;background:radial-gradient(ellipse at 35% 24%,#f8fcff,#e0edf6 48%,#a9c1d5)}
+.inline-eye__iris{position:absolute;width:14px;height:16px;left:50%;top:50%;margin:-8px 0 0 -7px;border-radius:50%;background:radial-gradient(circle,#071421 0 29%,#173d5c 31% 48%,#4e83a9 58%,#b5d5e9 72%,#41647e 82%);box-shadow:inset 0 0 3px rgba(0,0,0,.8),0 0 2px rgba(10,35,56,.55);transition:transform 75ms linear}
+.inline-eye__pupil{position:absolute;inset:3px 4px;border-radius:50%;background:radial-gradient(circle at 35% 25%,#142332,#02070d 68%)}
+.inline-eye__shine{position:absolute;z-index:2;top:2px;left:3px;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:3px 2px 3px rgba(255,255,255,.28)}
+.inline-eye__lid{position:absolute;z-index:3;inset:0 0 50%;border-radius:50% 50% 12% 12%;transform:scaleY(0);transform-origin:top;background:linear-gradient(180deg,#8daec8,#d7e7f2 75%,#a9c3d8);pointer-events:none}
+.inline-eye__lid.is-blinking{animation:inline-eye-blink 135ms ease-in-out both}
+@keyframes inline-eye-blink{0%,100%{transform:scaleY(0)}45%,65%{transform:scaleY(1.08)}}
+@media(max-width:480px){.inline-eyes{width:47px;height:32px;gap:2px}.inline-eye{width:21px;height:26px}}
+@media(prefers-reduced-motion:reduce){.inline-eye__iris{transition:none}.inline-eye__lid.is-blinking{animation:none}}
