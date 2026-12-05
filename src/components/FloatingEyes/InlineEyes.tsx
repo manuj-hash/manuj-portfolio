@@ -54,45 +54,47 @@ function Eye() {
 
 export default function InlineEyes() {
   const anchorRef = useRef<HTMLSpanElement>(null);
+  const dockedRef = useRef(false);
   const [position, setPosition] = useState({ left: 0, top: 0, ready: false });
   const [docked, setDocked] = useState(false);
 
   useEffect(() => {
     const getOrigin = () => anchorRef.current?.getBoundingClientRect();
     const getTarget = () => document.getElementById('expertise-eyes-target')?.getBoundingClientRect();
-
-    const place = (toDock: boolean, instant = false) => {
-      const rect = toDock ? getTarget() : getOrigin();
+    const setAt = (nextDocked: boolean, instant = false) => {
+      const rect = nextDocked ? getTarget() : getOrigin();
       if (!rect) return;
       const width = window.innerWidth <= 480 ? 47 : 53;
-      const left = toDock ? rect.right - width : rect.left;
-      const top = toDock ? rect.top : rect.top;
+      const left = nextDocked ? rect.right - width : rect.left;
+      setPosition({ left, top: rect.top, ready: true });
       if (instant) {
-        setPosition({ left, top, ready: true });
-        requestAnimationFrame(() => setDocked(toDock));
+        dockedRef.current = nextDocked;
+        setDocked(nextDocked);
       } else {
-        setPosition({ left, top, ready: true });
-        setDocked(toDock);
+        dockedRef.current = nextDocked;
+        setDocked(nextDocked);
       }
     };
 
     const expertise = document.getElementById('expertise');
-    if (!expertise) return;
-    const threshold = () => expertise.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.22;
-    let isDocked = false;
-    const sync = () => {
-      const nextDocked = window.scrollY >= threshold();
-      if (nextDocked !== isDocked) {
-        isDocked = nextDocked;
-        place(nextDocked);
-      } else if (!position.ready) {
-        place(nextDocked, true);
+    if (!expertise || !anchorRef.current) return;
+
+    const expertiseThreshold = () =>
+      expertise.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.22;
+    const heroReturnThreshold = () => window.innerHeight * 0.58;
+
+    setAt(false, true);
+
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (!dockedRef.current && y >= expertiseThreshold()) {
+        setAt(true);
+      } else if (dockedRef.current && y <= heroReturnThreshold()) {
+        setAt(false);
       }
     };
+    const onResize = () => setAt(dockedRef.current, true);
 
-    place(false, true);
-    const onScroll = () => sync();
-    const onResize = () => place(isDocked, true);
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize);
     return () => {
@@ -106,7 +108,7 @@ export default function InlineEyes() {
       <span ref={anchorRef} className="inline-eyes-anchor" aria-hidden="true" />
       {position.ready && createPortal(
         <span
-          className={'inline-eyes-floater' + (docked ? ' is-docked' : '')}
+          className={'inline-eyes-floater' + (docked ? ' is-docked' : ' is-returning')}
           style={{ left: position.left + 'px', top: position.top + 'px' }}
           role="img"
           aria-label="Eyes that follow the cursor"
